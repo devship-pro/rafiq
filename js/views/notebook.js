@@ -1,0 +1,98 @@
+// Personal notebook (دفتر التدبر): private notes, clearly separate from authoritative tafsir.
+import { state, put, del, uid } from '../db.js';
+import { getMeta, surahName, count, fold } from '../quran.js';
+import { settings } from '../plan.js';
+import { icon, esc, num, toast, sheet, confirmSheet, dateLabel , countWord } from '../ui.js';
+
+export const CATS = [
+  { k: 'meaning', label: 'معاني الآيات' },
+  { k: 'vocab', label: 'الكلمات الصعبة' },
+  { k: 'benefit', label: 'الفوائد والهدايات' },
+  { k: 'reflection', label: 'تأملاتي' },
+  { k: 'difficult', label: 'آيات يصعب حفظها' },
+  { k: 'recitation', label: 'ملاحظات التسميع' },
+  { k: 'sheikh', label: 'ملاحظات الشيخ' },
+];
+const F = { q: '', cat: '', s: '', from: '', to: '' };
+
+export async function render(root) {
+  const st = settings();
+  const meta = getMeta();
+
+  function filtered() {
+    const q = fold(F.q);
+    return [...state.notes.values()].filter((n) => n.riwaya === st.riwaya || !n.riwaya)
+      .filter((n) => !F.cat || n.cat === F.cat)
+      .filter((n) => !F.s || n.s === +F.s)
+      .filter((n) => !F.from || n.createdAt.slice(0, 10) >= F.from)
+      .filter((n) => !F.to || n.createdAt.slice(0, 10) <= F.to)
+      .filter((n) => !q || fold(n.text + ' ' + (n.word || '') + ' ' + surahName(n.s)).includes(q))
+      .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+  }
+  function listHTML() {
+    const list = filtered();
+    const total = [...state.notes.values()].filter((n) => n.riwaya === st.riwaya || !n.riwaya).length;
+    if (!list.length) return `<div class="card empty">${icon('note')}<p>${total ? 'لا ملاحظات تطابق البحث.' : 'دفترك فارغ. تُضاف هنا تأملاتك وفهمك من جلسات الحفظ، ويمكنك الكتابة مباشرة.'}</p></div>`;
+    return `<p class="tiny muted mb">${countWord(list.length, "ملاحظة واحدة", "ملاحظتان", "ملاحظات", "ملاحظة")}</p><div class="stack">${list.map((n) => `
+      <article class="card tight">
+        <div class="row between gap"><div class="row wrap gap-s"><span class="pill teal">${CATS.find((c) => c.k === n.cat)?.label || 'ملاحظة'}</span><a class="small" href="#/mushaf/${n.s}/${n.a1}">${esc(surahName(n.s))} ${n.a1 === n.a2 ? num(n.a1) : num(n.a1) + '–' + num(n.a2)}</a></div>
+          <div class="row"><button class="icon-btn" data-edit="${n.id}" aria-label="تعديل">${icon('pen')}</button><button class="icon-btn" data-del="${n.id}" aria-label="حذف">${icon('trash')}</button></div></div>
+        <div class="personal mt-s">${n.word ? `<p class="q" style="font-size:1.25rem;line-height:1.8">${esc(n.word)}</p>` : ''}<p style="white-space:pre-wrap">${esc(n.text)}</p></div>
+        <p class="tiny muted mt-s">${dateLabel(n.createdAt.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </article>`).join('')}</div>`;
+  }
+
+  root.innerHTML = `
+    <div class="page-h"><div><h1>دفتر التدبر</h1><p>ملاحظاتك الخاصة؛ تبقى على جهازك ومنفصلة عن التفسير.</p></div><button class="btn primary" data-new>${icon('plus')} ملاحظة</button></div>
+    <div class="card tight mb">
+      <input type="search" placeholder="ابحث في ملاحظاتك…" value="${esc(F.q)}" data-f="q" aria-label="بحث في الملاحظات">
+      <div class="grid three mt-s" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <label class="field"><span class="tiny">النوع</span><select data-f="cat"><option value="">كل الأنواع</option>${CATS.map((c) => `<option value="${c.k}" ${F.cat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></label>
+        <label class="field"><span class="tiny">السورة</span><select data-f="s"><option value="">كل السور</option>${meta.surahs.map((s) => `<option value="${s.n}" ${+F.s === s.n ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+        <label class="field"><span class="tiny">من تاريخ</span><input type="date" value="${F.from}" data-f="from"></label>
+        <label class="field"><span class="tiny">إلى تاريخ</span><input type="date" value="${F.to}" data-f="to"></label>
+      </div>
+    </div>
+    <div data-list>${listHTML()}</div>`;
+
+  const refresh = () => { root.querySelector('[data-list]').innerHTML = listHTML(); };
+  root.oninput = (e) => { const k = e.target.dataset.f; if (k) { F[k] = e.target.value; refresh(); } };
+  root.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.new !== undefined) editSheet(null);
+    if (b.dataset.edit) editSheet(state.notes.get(b.dataset.edit));
+    if (b.dataset.del && await confirmSheet('حذف الملاحظة؟', 'لا يمكن التراجع عن الحذف.', 'حذف', true)) { await del('notes', b.dataset.del); toast('حُذفت'); refresh(); }
+  };
+
+  function editSheet(n) {
+    const cur = n || { cat: 'reflection', s: 1, a1: 1, a2: 1, text: '' };
+    sheet(`<h2 class="sheet-title">${n ? 'تعديل ملاحظة' : 'ملاحظة جديدة'}</h2>
+      <label class="field"><span>النوع</span><select data-c>${CATS.map((c) => `<option value="${c.k}" ${cur.cat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></label>
+      <div class="grid three mt-s" style="grid-template-columns:2fr 1fr 1fr">
+        <label class="field"><span>السورة</span><select data-s>${meta.surahs.map((s) => `<option value="${s.n}" ${cur.s === s.n ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+        <label class="field"><span>من آية</span><input type="number" min="1" value="${cur.a1}" data-a1></label>
+        <label class="field"><span>إلى آية</span><input type="number" min="1" value="${cur.a2}" data-a2></label>
+      </div>
+      <label class="field mt-s" ${cur.cat === 'vocab' ? '' : 'hidden'} data-wordbox><span>الكلمة</span><input type="text" value="${esc(cur.word || '')}" data-w></label>
+      <label class="field mt-s"><span>النص</span><textarea data-t rows="5">${esc(cur.text)}</textarea></label>
+      <div class="row end mt"><button class="btn primary" data-save>حفظ</button></div>`, {
+      label: 'ملاحظة',
+      onMount: (el, close) => {
+        el.querySelector('[data-c]').onchange = (e) => { el.querySelector('[data-wordbox]').hidden = e.target.value !== 'vocab'; };
+        el.querySelector('[data-save]').onclick = async () => {
+          const s = +el.querySelector('[data-s]').value;
+          let a1 = +el.querySelector('[data-a1]').value, a2 = +el.querySelector('[data-a2]').value;
+          const max = count(st.riwaya, s);
+          if (!(a1 >= 1 && a1 <= max)) return toast(`رقم الآية بين 1 و${max}`);
+          if (!(a2 >= a1 && a2 <= max)) a2 = a1;
+          const text = el.querySelector('[data-t]').value.trim();
+          if (!text) return toast('اكتب نص الملاحظة');
+          const cat = el.querySelector('[data-c]').value;
+          const now = new Date().toISOString();
+          await put('notes', { ...(n || { id: uid(), createdAt: now }), riwaya: st.riwaya, s, a1, a2, cat, text, word: cat === 'vocab' ? el.querySelector('[data-w]').value.trim() : undefined, updatedAt: now });
+          close(); toast('حُفظت'); refresh();
+        };
+      },
+    });
+  }
+}

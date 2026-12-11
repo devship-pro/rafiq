@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رفيق القرآن</title>
+<meta name="description" content="رفيقك اليومي لحفظ القرآن الكريم وفهمه ومراجعته بالتكرار المتباعد">
+<meta name="theme-color" content="#0c0e24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="glow a"></div><div class="glow b"></div>
+<svg class="geo" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".8"><path d="M100 10l26 64 64 26-64 26-26 64-26-64-64-26 64-26z"/><path d="M36 36h128v128H36z" transform="rotate(45 100 100)"/><rect x="36" y="36" width="128" height="128"/><circle cx="100" cy="100" r="40"/><circle cx="100" cy="100" r="88"/></g></svg>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="shell" id="shell">
+  <nav class="nav" id="nav" aria-label="التنقل الرئيسي" hidden>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><b>رفيق القرآن</b></div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<span class="pill offline-pill" role="status">دون اتصال</span>
+<div id="toasts" aria-live="polite"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e6c2"/><stop offset="1" stop-color="#cfae70"/></linearGradient>
+    <symbol id="logo" viewBox="0 0 64 64"><g fill="none" stroke="url(#lg)" stroke-width="2" stroke-linejoin="round"><rect x="13" y="13" width="38" height="38" rx="2"/><rect x="13" y="13" width="38" height="38" rx="2" transform="rotate(45 32 32)"/></g><path d="M38.5 24.5a9.5 9.5 0 1 0 0 15 8 8 0 1 1 0-15z" fill="url(#lg)"/><circle cx="40" cy="32" r="1.6" fill="#f6e6c2"/></symbol>
+  </defs>
+</svg>
+<noscript><p style="padding:20px">يحتاج رفيق القرآن إلى تفعيل JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

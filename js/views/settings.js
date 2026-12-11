@@ -1,0 +1,265 @@
+// Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
+import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
+import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
+import { settings, saveSettings, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
+import { DEFAULT_INTERVALS } from '../srs.js';
+import { RECITERS } from '../audio.js';
+import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes , countWord } from '../ui.js';
+import { go, applyPrefs } from '../main.js';
+
+export async function render(root, params) {
+  const st = settings();
+  const meta = getMeta();
+  const amountIsCustom = !AMOUNTS.some((a) => a.id === st.amount.id);
+  const section = (id, title, ic, body, desc = '') => `<section class="card mt" id="sec-${id}" aria-labelledby="h-${id}"><div class="card-h"><div><h2 id="h-${id}">${icon(ic)} ${title}</h2>${desc ? `<p class="small muted">${desc}</p>` : ''}</div></div>${body}</section>`;
+  const toggle = (key, on, label, sub = '') => `<label class="switch" style="justify-content:space-between;width:100%;padding:8px 0"><span><span>${label}</span>${sub ? `<br><span class="tiny muted">${sub}</span>` : ''}</span><input type="checkbox" data-toggle="${key}" ${on ? 'checked' : ''}><span class="tr"></span></label>`;
+  const cachedCount = await dataCacheCount();
+
+  root.innerHTML = `
+  <div class="page-h"><div><h1>الإعدادات</h1><p>تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة.</p></div></div>
+  ${section('plan', 'خطة الحفظ', 'target', `
+    <div class="field"><span>الرواية</span><div class="seg" role="radiogroup" aria-label="الرواية">${['warsh', 'hafs'].map((r) => `<button role="radio" aria-pressed="${st.riwaya === r}" data-riwaya="${r}">${RIWAYA[r]}</button>`).join('')}</div></div>
+    <div class="field mt"><span>موضع بداية الحفظ</span><div class="seg" role="radiogroup">${[['amma', 'من جزء عمّ'], ['mushaf', 'من بداية المصحف'], ['custom', 'موضع مخصص']].map(([k, l]) => `<button role="radio" aria-pressed="${st.startMode === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
+    ${st.startMode === 'custom' ? `<div class="grid three mt-s" style="grid-template-columns:2fr 1fr 1.4fr">
+      <label class="field"><span class="tiny">السورة</span><select data-set="start.s">${meta.surahs.map((s) => `<option value="${s.n}" ${s.n === st.start.s ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+      <label class="field"><span class="tiny">الآية</span><input type="number" min="1" max="${count(st.riwaya, st.start.s)}" value="${st.start.a}" data-set="start.a"></label>
+      <label class="field"><span class="tiny">ثم</span><select data-set="order"><option value="asc" ${st.order === 'asc' ? 'selected' : ''}>نحو آخر المصحف</option><option value="desc" ${st.order === 'desc' ? 'selected' : ''}>نحو أول المصحف</option></select></label></div>` : ''}
+    <div class="field mt"><span>مقدار الحفظ اليومي</span><div class="chips">${AMOUNTS.map((a) => `<button class="chip" aria-pressed="${st.amount.id === a.id}" data-amount="${a.id}">${a.label}</button>`).join('')}<button class="chip" aria-pressed="${st.amount.id === 'ca'}" data-amount="ca">آيات مخصصة</button><button class="chip" aria-pressed="${st.amount.id === 'cl'}" data-amount="cl">أسطر مخصصة</button></div>
+      ${amountIsCustom ? `<label class="field mt-s" style="max-width:240px"><span class="tiny">${st.amount.kind === 'ayat' ? 'عدد الآيات' : 'عدد الأسطر (الصفحة ١٥ سطراً)'}</span><input type="number" min="1" max="60" value="${st.amount.n}" data-set="amount.n"></label>` : ''}
+      <span class="tiny muted">الحالي: ${amountLabel(st.amount)}</span></div>
+    <div class="grid halves mt">
+      <label class="field"><span>الوقت المتاح يومياً</span><select data-set="minutes">${[10, 15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${st.minutes === m ? 'selected' : ''}>${minutes(m)}</option>`).join('')}</select></label>
+      <label class="field"><span>مستوى الحفظ</span><select data-set="level">${LEVELS.map((l) => `<option value="${l.id}" ${st.level === l.id ? 'selected' : ''}>${l.label} — ${l.desc}</option>`).join('')}</select></label>
+    </div>
+    <div class="field mt"><span>أيام الحفظ الجديد</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.newDays.includes(i)}" data-days="newDays:${i}">${d}</button>`).join('')}</div></div>
+    <div class="field mt"><span>أيام المراجعة والتثبيت</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.reviewDays.includes(i)}" data-days="reviewDays:${i}">${d}</button>`).join('')}</div></div>
+    <div class="mt">${toggle('paused', st.paused, 'إيقاف الحفظ الجديد مؤقتاً', 'تستمر المراجعات، ويبقى كل تقدمك كما هو')}</div>
+    <div class="row wrap gap mt"><button class="btn sm ghost" data-addprior>${icon('plus')} تسجيل محفوظ سابق</button></div>`)}
+  ${section('review', 'فترات المراجعة', 'review', `
+    <div class="row wrap gap-s">${st.intervals.map((d, i) => `<label class="field" style="width:86px"><span class="tiny muted">${i === 0 ? 'الأولى' : 'المراجعة ' + num(i + 1)}</span><input type="number" min="0" max="365" value="${d}" data-interval="${i}" aria-label="فترة المراجعة ${i + 1} بالأيام"></label>`).join('')}</div>
+    <p class="tiny muted mt-s">بالأيام. «٠» تعني مراجعة في يوم الحفظ نفسه. بعد آخر فترة تستمر المراجعة دورياً (حتى ${num(120)} يوماً). تتكيّف الفترات مع تقييمك لكل مقطع.</p>
+    <button class="btn sm ghost mt-s" data-resetint>استعادة الافتراضي</button>`, 'استراتيجية تعلم قابلة للتعديل، وليست جدولاً علمياً ثابتاً.')}
+  ${section('session', 'متطلبات الجلسة', 'check', `
+    <div class="grid halves">${MANDATORY.map((m) => toggle('mandatory.' + m.k, st.mandatory[m.k], m.label)).join('')}</div>
+    <div class="row wrap gap mt">
+      <div class="field"><span class="small">قراءات بالنظر لكل آية</span><div class="stepper"><button data-rep="look:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.reps.look)}</output><button data-rep="look:1" aria-label="أكثر">${icon('plus')}</button></div></div>
+      <div class="field"><span class="small">استرجاع صحيح مطلوب</span><div class="stepper"><button data-rep="recall:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.reps.recall)}</output><button data-rep="recall:1" aria-label="أكثر">${icon('plus')}</button></div></div>
+    </div>`, 'لا يُتاح زر «الانتقال إلى المحفوظ التالي» إلا بعد إتمام المتطلبات المفعّلة.')}
+  ${section('audio', 'الصوت', 'headphones', `
+    <label class="field"><span>القارئ (${RIWAYA[st.riwaya]})</span><select data-reciter>${RECITERS[st.riwaya].map((r) => `<option value="${r.id}" ${st.reciter[st.riwaya] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+    <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || 'تلاوات آية بآية من موقع everyayah.com.')} يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة.</p>`)}
+  ${section('look', 'المظهر والحركة', 'moon', `
+    <label class="field"><span>حجم خط المصحف</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
+    <p class="q sm center mt-s" data-qpreview>${esc((await loadSurah(st.riwaya, 1))[st.riwaya === 'hafs' ? 1 : 0].t)}</p>
+    <label class="field mt"><span>حجم خط الواجهة</span><input type="range" min="0.9" max="1.25" step="0.05" value="${st.uiSize}" data-range="uiSize"></label>
+    <div class="field mt"><span>شدة الحركة</span><div class="seg" role="radiogroup">${[['full', 'كاملة'], ['calm', 'هادئة'], ['none', 'بلا حركة']].map(([k, l]) => `<button role="radio" aria-pressed="${st.motion === k}" data-motion="${k}">${l}</button>`).join('')}</div><span class="tiny muted">يُحترم إعداد «تقليل الحركة» في جهازك دائماً.</span></div>
+    <div class="mt">${toggle('stars', st.stars, 'النجوم المتلألئة في الخلفية')}</div>`)}
+  ${section('notify', 'التذكير اليومي', 'bell', `
+    ${'Notification' in window ? `${toggle('notify.on', st.notify.on && Notification.permission === 'granted', 'ذكّرني بوردي اليومي', Notification.permission === 'denied' ? 'الإشعارات محظورة في المتصفح؛ فعّلها من إعدادات الموقع' : 'يعمل حين يكون التطبيق مفتوحاً أو مثبتاً ونشطاً في الخلفية')}
+      <label class="field mt-s" style="max-width:200px"><span class="tiny">الوقت</span><input type="time" value="${st.notify.time}" data-set="notify.time"></label>` : '<p class="small muted">متصفحك لا يدعم الإشعارات.</p>'}`)}
+  ${section('data', 'البيانات والنسخ الاحتياطي', 'download', `
+    <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} تصدير نسخة احتياطية</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} استعادة من ملف<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? '<button class="btn ghost" data-undoimport>التراجع عن آخر استعادة</button>' : ''}</div>
+    <p class="tiny muted mt-s">النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن.</p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <div class="row between wrap gap"><div><b style="font-weight:500">المصحف والتفسير دون اتصال</b><p class="tiny muted">${cachedCount >= 342 ? 'محفوظ كاملاً على جهازك.' : `محفوظ ${num(cachedCount)} من ${num(342)} ملفاً. تُحفظ السور تلقائياً عند فتحها.`}</p></div><button class="btn sm ghost" data-offline ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} نزّل الكل (نحو 7 م.ب)</button></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <button class="btn danger sm" data-wipe>${icon('trash')} حذف كل البيانات</button>`)}
+  ${section('about', 'المصادر وحدود التطبيق', 'info', `
+    <ul class="small" style="margin:0;padding-inline-start:18px;line-height:2">
+      <li>نص المصحف (حفص وورش) وترقيم الآيات والصفحات والأسطر: <b>مجمع الملك فهد لطباعة المصحف الشريف</b> (بيانات وخطوط المصحف بالترميز الموحد).</li>
+      <li>التفسير: <b>التفسير الميسر</b> — نخبة من العلماء، مجمع الملك فهد. وهو مرقّم بعدّ حفص؛ وفي رواية ورش يُعرض تفسير الآيات المقابلة مع بيان ترقيمها.</li>
+      <li>الصوت: تلاوات آية بآية من everyayah.com (يحتاج إلى اتصال).</li>
+      <li>يعمل دون اتصال: الحفظ والمراجعة والمصحف والتفسير والدفتر والإحصاءات. يحتاج اتصالاً: الصوت غير المحفوظ، وتنزيل البيانات أول مرة.</li>
+      <li>لا يتحقق التطبيق من التلاوة صوتياً، ولا يولّد تفسيراً أو أسئلة؛ تأملاتك تُعرض دائماً منفصلة عن التفسير المعتمد.</li>
+    </ul>
+    <p class="tiny muted mt-s">إصدار البيانات ${num(SCHEMA)} · بيانات المصحف ${esc(meta.built)}</p>`)}`;
+
+  if (params[0]) setTimeout(() => root.querySelector('#sec-' + params[0])?.scrollIntoView({ block: 'start' }), 50);
+
+  const set = async (patch, rerender = true) => { await saveSettings(patch); applyPrefs(); if (rerender) { const y = scrollY; await render(root, []); scrollTo(0, y); } };
+
+  root.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const ds = b.dataset;
+    if (ds.riwaya && ds.riwaya !== st.riwaya) return switchRiwaya(ds.riwaya);
+    if (ds.startmode) return set({ startMode: ds.startmode, order: ds.startmode === 'amma' ? 'desc' : ds.startmode === 'mushaf' ? 'asc' : st.order, start: ds.startmode === 'custom' ? st.start : st.start });
+    if (ds.amount) {
+      if (ds.amount === 'ca') return set({ amount: { id: 'ca', kind: 'ayat', n: st.amount.kind === 'ayat' ? st.amount.n : 7 } });
+      if (ds.amount === 'cl') return set({ amount: { id: 'cl', kind: 'lines', n: st.amount.kind === 'lines' ? st.amount.n : 6 } });
+      const a = AMOUNTS.find((x) => x.id === ds.amount); return set({ amount: { id: a.id, kind: a.kind, n: a.n } });
+    }
+    if (ds.days) { const [k, i] = ds.days.split(':'); const n = +i; const arr = st[k].includes(n) ? st[k].filter((x) => x !== n) : [...st[k], n].sort(); if (k === 'reviewDays' && !arr.length) return toast('اترك يوماً واحداً على الأقل للمراجعة'); return set({ [k]: arr }); }
+    if (ds.motion) return set({ motion: ds.motion });
+    if (ds.rep) { const [k, d] = ds.rep.split(':'); return set({ reps: { ...st.reps, [k]: Math.max(1, Math.min(20, st.reps[k] + +d)) } }); }
+    if (ds.resetint !== undefined) return set({ intervals: [...DEFAULT_INTERVALS] });
+    if (ds.addprior !== undefined) return priorSheet();
+    if (ds.export !== undefined) { downloadFile(`rafiq-quran-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1)); await setKV('lastExport', new Date().toISOString()); toast('صُدّرت النسخة الاحتياطية'); return; }
+    if (ds.undoimport !== undefined) {
+      if (!(await confirmSheet('التراجع عن الاستعادة؟', 'ستعود بياناتك كما كانت قبل آخر استعادة من ملف.', 'أرجِع بياناتي السابقة'))) return;
+      const prev = state.kv.preImport; await replaceAll(migrate(prev)); applyPrefs(); toast('استُعيدت بياناتك السابقة'); return render(root, []);
+    }
+    if (ds.offline !== undefined) return downloadAllData(b);
+    if (ds.wipe !== undefined) {
+      if (!(await confirmSheet('حذف كل البيانات؟', 'سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً.', 'احذف كل شيء', true))) return;
+      await wipe(); toast('حُذفت البيانات'); go('#/onboarding');
+    }
+  };
+  root.onchange = async (e) => {
+    const t = e.target, ds = t.dataset;
+    if (ds.toggle) {
+      const [k, sub] = ds.toggle.split('.');
+      if (ds.toggle === 'notify.on' && t.checked) {
+        const p = await Notification.requestPermission();
+        if (p !== 'granted') { t.checked = false; toast('لم يُسمح بالإشعارات'); return; }
+      }
+      return set(sub ? { [k]: { ...st[k], [sub]: t.checked } } : { [k]: t.checked });
+    }
+    if (ds.set) {
+      const [k, sub] = ds.set.split('.');
+      let v = t.type === 'number' ? parseInt(t.value, 10) : t.value;
+      if (k === 'minutes') v = +v;
+      if (k === 'start') {
+        const next = { ...st.start, [sub]: +t.value };
+        if (sub === 's') next.a = 1;
+        const max = count(st.riwaya, next.s);
+        if (!(next.a >= 1 && next.a <= max)) { toast(`رقم الآية بين 1 و${max}`); return; }
+        return set({ start: next });
+      }
+      if (k === 'amount') { if (!(v >= 1 && v <= 60)) return toast('أدخل رقماً بين 1 و60'); return set({ amount: { ...st.amount, n: v } }); }
+      return set(sub ? { [k]: { ...st[k], [sub]: v } } : { [k]: v }, k !== 'notify');
+    }
+    if (ds.interval !== undefined) {
+      const arr = [...st.intervals]; const v = Math.max(0, Math.min(365, parseInt(t.value, 10) || 0));
+      arr[+ds.interval] = v;
+      for (let i = 1; i < arr.length; i++) if (arr[i] <= arr[i - 1] && i > 0) arr[i] = arr[i - 1] + 1;
+      return set({ intervals: arr });
+    }
+    if (ds.reciter !== undefined) return set({ reciter: { ...st.reciter, [st.riwaya]: t.value } });
+    if (ds.range) return set({ [ds.range]: +t.value }, false);
+    if (ds.import !== undefined) return importFile(t.files[0], t);
+  };
+  root.oninput = (e) => {
+    const r = e.target.dataset.range;
+    if (r) document.documentElement.style.setProperty(r === 'quranSize' ? '--qsize' : '--usize', e.target.value);
+  };
+
+  async function importFile(file, input) {
+    if (!file) return;
+    let snap;
+    try { snap = JSON.parse(await file.text()); validate(snap); snap = migrate(snap); }
+    catch (err) { input.value = ''; return toast(err?.message === 'newer' ? 'هذه النسخة من إصدار أحدث من التطبيق' : 'الملف ليس نسخة احتياطية صالحة لرفيق القرآن'); }
+    const pc = (snap.passages || []).length, nc = (snap.notes || []).length;
+    const ok = await confirmSheet('استعادة النسخة الاحتياطية؟', `تحوي ${countWord(pc, "مقطعاً واحداً", "مقطعين", "مقاطع", "مقطعاً")} و${countWord(nc, "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")}${snap.exportedAt ? '، صُدّرت ' + new Date(snap.exportedAt).toLocaleDateString('ar-MA') : ''}. ستحل محل بياناتك الحالية، ويمكنك التراجع بعدها.`, 'استعادة');
+    input.value = '';
+    if (!ok) return;
+    const before = snapshot(); delete before.kv.preImport;
+    snap.kv = { ...(snap.kv || {}), preImport: before };
+    await replaceAll(snap);
+    applyPrefs();
+    toast('استُعيدت البيانات', 'gold');
+    render(root, []);
+  }
+
+  async function switchRiwaya(to) {
+    const from = st.riwaya;
+    const mem = passagesOf(from).filter((p) => p.state === 'memorized');
+    const already = passagesOf(to).length;
+    let convert = false;
+    if (mem.length && !already) {
+      const choice = await new Promise((res) => {
+        let picked = null;
+        const s = sheet(`<h2 class="sheet-title">التحويل إلى ${RIWAYA[to]}</h2>
+          <p class="small muted">لكل رواية سجلّها المستقل، ولا يُخلط نصّاهما. لديك ${num(mem.length)} مقطعاً محفوظاً برواية ${RIWAYA[from]}.</p>
+          <div class="stack mt"><button class="choice" data-c="convert"><span class="dot"></span><span><b>انقل محفوظي إلى الرواية الجديدة</b><small>تُطابق الآيات بين العدّين مع الإبقاء على جدول المراجعة. يبقى سجلّ ${RIWAYA[from]} محفوظاً.</small></span></button>
+          <button class="choice" data-c="fresh"><span class="dot"></span><span><b>ابدأ سجلاً جديداً</b><small>يبقى سجلّ ${RIWAYA[from]} كما هو ويعود إذا رجعت إليها.</small></span></button></div>`, {
+          label: 'تغيير الرواية',
+          onMount: (el, close) => { el.onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) { picked = c.dataset.c; close(); } }; },
+        });
+        const obs = new MutationObserver(() => { if (!document.body.contains(s.el)) { obs.disconnect(); res(picked); } });
+        obs.observe(document.body, { childList: true });
+      });
+      if (!choice) return;
+      convert = choice === 'convert';
+    } else if (learningPassage(from)) {
+      if (!(await confirmSheet('تغيير الرواية', 'لديك جلسة حفظ لم تكتمل في الرواية الحالية؛ ستبقى محفوظة وتعود إليها إن رجعت.', 'غيّر الرواية'))) return;
+    }
+    if (convert) { const n = await convertProgress(from, to); toast(`نُقل ${num(n)} مقطعاً`); }
+    await set({ riwaya: to, start: { s: Math.min(st.start.s, 114), a: Math.min(st.start.a, count(to, st.start.s)) } });
+  }
+
+  function priorSheet() {
+    sheet(`<h2 class="sheet-title">تسجيل محفوظ سابق</h2>
+      <p class="small muted">يُضاف إلى المراجعة بالتدريج دون تكرار ما سجّلته من قبل.</p>
+      <div class="seg mt" role="group"><button aria-pressed="true" data-k="surah">سورة أو جزء منها</button><button aria-pressed="false" data-k="juz">جزء كامل</button></div>
+      <div data-surahbox class="grid three mt" style="grid-template-columns:2fr 1fr 1fr">
+        <label class="field"><span class="tiny">السورة</span><select data-ps>${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+        <label class="field"><span class="tiny">من</span><input type="number" min="1" value="1" data-pf></label>
+        <label class="field"><span class="tiny">إلى</span><input type="number" min="1" value="${count(st.riwaya, 1)}" data-pt></label></div>
+      <label data-juzbox class="field mt" hidden><span class="tiny">الجزء</span><select data-pj>${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">الجزء ${i + 1}</option>`).join('')}</select></label>
+      <div class="field mt"><span class="tiny">قوة الحفظ</span><div class="seg" role="group">${[['strong', 'متين'], ['medium', 'متوسط'], ['weak', 'يحتاج مراجعة']].map(([k, l], i) => `<button aria-pressed="${i === 1}" data-str="${k}">${l}</button>`).join('')}</div></div>
+      <div class="row end mt"><button class="btn primary" data-ok>سجّل</button></div>`, {
+      label: 'تسجيل محفوظ سابق',
+      onMount: (el, close) => {
+        let kind = 'surah', str = 'medium';
+        el.querySelector('[data-ps]').onchange = (e) => { el.querySelector('[data-pt]').value = count(st.riwaya, +e.target.value); el.querySelector('[data-pf]').value = 1; };
+        el.onclick = async (e) => {
+          const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; el.querySelectorAll('[data-k]').forEach((x) => x.setAttribute('aria-pressed', x === k)); el.querySelector('[data-surahbox]').hidden = kind !== 'surah'; el.querySelector('[data-juzbox]').hidden = kind !== 'juz'; }
+          const sb = e.target.closest('[data-str]'); if (sb) { str = sb.dataset.str; el.querySelectorAll('[data-str]').forEach((x) => x.setAttribute('aria-pressed', x === sb)); }
+          if (e.target.closest('[data-ok]')) {
+            let ranges;
+            if (kind === 'juz') ranges = juzRanges(st.riwaya)[+el.querySelector('[data-pj]').value - 1].parts;
+            else {
+              const s = +el.querySelector('[data-ps]').value, f = +el.querySelector('[data-pf]').value, t = +el.querySelector('[data-pt]').value, max = count(st.riwaya, s);
+              if (!(f >= 1 && t <= max && f <= t)) return toast(`أدخل مدى صحيحاً بين 1 و${max}`);
+              ranges = [[s, f, t]];
+            }
+            const n = await addPrior(st.riwaya, ranges, str);
+            close(); toast(n ? `سُجّل ${num(n)} مقطعاً في محفوظك` : 'هذه الآيات مسجلة من قبل');
+          }
+        };
+      },
+    });
+  }
+}
+
+/** copy memorised passages to the other narration using the verse alignment (never mixes texts) */
+async function convertProgress(from, to) {
+  const list = passagesOf(from).filter((p) => p.state === 'memorized');
+  let n = 0;
+  for (const p of list) {
+    const w = await loadSurah('warsh', p.s);
+    const hr = (a) => (Array.isArray(w[a - 1].h) ? w[a - 1].h : [w[a - 1].h, w[a - 1].h]);
+    let a1, a2;
+    if (from === 'warsh') { a1 = hr(p.a1)[0]; a2 = hr(p.a2)[1]; if (p.a1 === 1 && p.s === 1) a1 = 1; }
+    else {
+      const inside = []; for (let a = 1; a <= w.length; a++) { const [x, y] = hr(a); if (x >= p.a1 && y <= p.a2) inside.push(a); }
+      if (!inside.length) continue; a1 = inside[0]; a2 = inside[inside.length - 1];
+    }
+    const cov = coverage(to).get(p.s);
+    // keep only the not-yet-covered part
+    while (a1 <= a2 && cov?.[a1 - 1]) a1++;
+    while (a2 >= a1 && cov?.[a2 - 1]) a2--;
+    if (a1 > a2) continue;
+    const verses = await loadSurah(to, p.s);
+    const { linesOf } = await import('../quran.js');
+    await put('passages', { ...p, id: uid(), riwaya: to, a1, a2, lines: linesOf(verses, a1, a2), convertedFrom: p.id });
+    n++;
+  }
+  return n;
+}
+
+async function dataCacheCount() {
+  try { const c = await caches.open('rafiq-data-v1'); return (await c.keys()).filter((r) => /\/data\/(hafs|warsh|tafsir)\//.test(r.url)).length; } catch { return 0; }
+}
+async function downloadAllData(btn) {
+  if (!navigator.onLine) return toast('تحتاج إلى اتصال لتنزيل البيانات');
+  btn.disabled = true;
+  const urls = [];
+  for (let s = 1; s <= 114; s++) { const p = String(s).padStart(3, '0'); urls.push(`data/hafs/${p}.json`, `data/warsh/${p}.json`, `data/tafsir/${p}.json`); }
+  const c = await caches.open('rafiq-data-v1');
+  let done = 0, failed = 0;
+  const work = async () => { while (urls.length) { const u = urls.shift(); try { if (!(await c.match(new URL(u, location.href).href))) { const r = await fetch(u); if (r.ok) await c.put(new URL(u, location.href).href, r); else failed++; } } catch { failed++; } done++; btn.textContent = `جارٍ التنزيل… ${Math.round((done / 342) * 100)}٪`; } };
+  await Promise.all([work(), work(), work(), work()]);
+  toast(failed ? 'تعذّر تنزيل بعض الملفات؛ أعد المحاولة' : 'المصحف والتفسير محفوظان للعمل دون اتصال', failed ? '' : 'gold');
+  go(location.hash);
+}

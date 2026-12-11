@@ -1,0 +1,374 @@
+// Memorisation plan: settings, coverage (no double counting), daily assignment, stats and advice.
+import { state, setKV, put, uid, rev } from './db.js';
+import { count, loadSurah, linesOf, surahOrder, surahLines, getMeta, juzRanges, surahName, totalVerses } from './quran.js';
+import { today, addDays, diffDays, passageStatus, priority, newSrs, DEFAULT_INTERVALS } from './srs.js';
+
+export const AMOUNTS = [
+  { id: 'a1', kind: 'ayat', n: 1, label: 'آية واحدة' },
+  { id: 'a3', kind: 'ayat', n: 3, label: 'ثلاث آيات' },
+  { id: 'q', kind: 'lines', n: 4, label: 'ربع صفحة' },
+  { id: 'a5', kind: 'ayat', n: 5, label: 'خمس آيات' },
+  { id: 'h', kind: 'lines', n: 8, label: 'نصف صفحة' },
+  { id: 'tq', kind: 'lines', n: 11, label: 'ثلاثة أرباع صفحة' },
+  { id: 'p', kind: 'lines', n: 15, label: 'صفحة كاملة' },
+];
+export const LEVELS = [
+  { id: 'new', label: 'مبتدئ', desc: 'أبدأ الحفظ لأول مرة أو منذ مدة طويلة', mpl: 5 },
+  { id: 'some', label: 'متوسط', desc: 'أحفظ بعض السور القصيرة', mpl: 4 },
+  { id: 'good', label: 'متقدم', desc: 'أحفظ أجزاء عدة وأعرف طريقة الحفظ', mpl: 3 },
+  { id: 'hafiz', label: 'مراجع', desc: 'أحفظ كثيراً وأريد التثبيت والإكمال', mpl: 2.5 },
+];
+export const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+export const MANDATORY = [
+  { k: 'prevReview', label: 'مراجعة المحفوظ السابق', step: 0 },
+  { k: 'meaning', label: 'فهم المعنى العام', step: 1 },
+  { k: 'vocab', label: 'فهم المفردات الأساسية', step: 1 },
+  { k: 'listening', label: 'الاستماع وتصحيح القراءة', step: 2 },
+  { k: 'memorizeAll', label: 'حفظ جميع الآيات', step: 3 },
+  { k: 'linking', label: 'ربط الآيات ببعضها', step: 3 },
+  { k: 'quiz', label: 'اختبار الفهم', step: 4 },
+  { k: 'reciteBlind', label: 'التسميع دون النظر', step: 5 },
+  { k: 'selfEval', label: 'اجتياز التقييم الذاتي للحفظ', step: 5 },
+  { k: 'reflection', label: 'التدبر وكتابة فائدة', step: 6 },
+  { k: 'teacher', label: 'عرض التلاوة على معلم', step: 2 },
+];
+
+export const DEFAULTS = {
+  riwaya: 'hafs',
+  startMode: 'amma', // mushaf | amma | custom
+  order: 'desc',
+  start: { s: 114, a: 1 },
+  amount: { id: 'a3', kind: 'ayat', n: 3 },
+  minutes: 30,
+  newDays: [0, 1, 2, 3, 4, 6],
+  reviewDays: [0, 1, 2, 3, 4, 5, 6],
+  level: 'new',
+  intervals: DEFAULT_INTERVALS,
+  mandatory: { prevReview: true, meaning: true, vocab: true, listening: true, memorizeAll: true, linking: true, quiz: false, reciteBlind: true, selfEval: true, reflection: false, teacher: false },
+  reps: { look: 3, recall: 2 },
+  reciter: { hafs: 'Husary_Muallim_128kbps', warsh: 'warsh/warsh_Abdul_Basit_128kbps' },
+  quranSize: 1,
+  uiSize: 1,
+  motion: 'calm', // full | calm | none
+  stars: true,
+  notify: { on: false, time: '20:00' },
+  paused: false,
+};
+
+export function settings() {
+  const s = state.kv.settings || {};
+  return { ...DEFAULTS, ...s, mandatory: { ...DEFAULTS.mandatory, ...(s.mandatory || {}) }, reps: { ...DEFAULTS.reps, ...(s.reps || {}) }, reciter: { ...DEFAULTS.reciter, ...(s.reciter || {}) }, notify: { ...DEFAULTS.notify, ...(s.notify || {}) } };
+}
+export const saveSettings = (patch) => setKV('settings', { ...settings(), ...patch });
+
+export function amountLabel(a) {
+  const known = AMOUNTS.find((x) => x.id === a.id);
+  if (known) return known.label;
+  if (a.kind === 'ayat') return a.n === 1 ? 'آية واحدة' : a.n === 2 ? 'آيتان' : `${a.n} ${a.n <= 10 ? 'آيات' : 'آية'}`;
+  return a.n === 1 ? 'سطر واحد' : `${a.n} ${a.n <= 10 ? 'أسطر' : 'سطراً'}`;
+}
+export const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS[0];
+
+/** recommended daily amount from available minutes and level */
+export function recommendAmount(minutes, level) {
+  const L = (minutes * 0.5) / levelOf(level).mpl;
+  const id = L < 2 ? 'a1' : L < 3.5 ? 'a3' : L < 4.5 ? 'q' : L < 6 ? 'a5' : L < 9.5 ? 'h' : L < 13 ? 'tq' : 'p';
+  return AMOUNTS.find((a) => a.id === id);
+}
+
+// ---------- passages & coverage ----------
+export const passagesOf = (riwaya = settings().riwaya) => [...state.passages.values()].filter((p) => p.riwaya === riwaya);
+export const STATUS = [
+  { k: 0, id: 'none', label: 'لم يبدأ الحفظ' },
+  { k: 1, id: 'learning', label: 'قيد الحفظ' },
+  { k: 2, id: 'recent', label: 'محفوظ حديثاً' },
+  { k: 3, id: 'weak', label: 'يحتاج إلى تثبيت' },
+  { k: 4, id: 'stable', label: 'محفوظ مستقر' },
+];
+const SK = { learning: 1, recent: 2, weak: 3, stable: 4 };
+
+let covCache = { key: '', map: null };
+/** per surah Uint8Array of verse status codes (index = verse-1). Overlaps never double count. */
+export function coverage(riwaya = settings().riwaya) {
+  const key = riwaya + ':' + rev + ':' + today();
+  if (covCache.key === key) return covCache.map;
+  const map = new Map();
+  const list = passagesOf(riwaya).sort((a, b) => (a.srs?.last || a.createdAt || '').localeCompare(b.srs?.last || b.createdAt || ''));
+  for (const p of list) {
+    let arr = map.get(p.s);
+    if (!arr) { arr = new Uint8Array(count(riwaya, p.s)); map.set(p.s, arr); }
+    const code = SK[passageStatus(p)];
+    for (let a = p.a1; a <= p.a2 && a <= arr.length; a++) arr[a - 1] = code;
+  }
+  covCache = { key, map };
+  return map;
+}
+export const verseStatus = (s, a, riwaya) => coverage(riwaya).get(s)?.[a - 1] || 0;
+export const isCovered = (s, a, riwaya) => verseStatus(s, a, riwaya) > 0;
+
+export const learningPassage = (riwaya = settings().riwaya) => passagesOf(riwaya).find((p) => p.state === 'learning');
+
+function sequenceFrom(st) {
+  const order = st.startMode === 'mushaf' ? 'asc' : st.startMode === 'amma' ? 'desc' : st.order;
+  const start = st.startMode === 'mushaf' ? { s: 1, a: 1 } : st.startMode === 'amma' ? { s: 114, a: 1 } : st.start;
+  const list = surahOrder(order);
+  const i = Math.max(0, list.indexOf(start.s));
+  return { list: [...list.slice(i), ...list.slice(0, i)], start };
+}
+
+/** first not-yet-covered verse following the plan's order */
+export function nextPosition(st = settings()) {
+  const { list, start } = sequenceFrom(st);
+  const cov = coverage(st.riwaya);
+  const free = (s, a) => !(cov.get(s)?.[a - 1]);
+  for (const s of list) {
+    const n = count(st.riwaya, s);
+    const from = s === start.s ? Math.min(start.a, n) : 1;
+    for (let a = from; a <= n; a++) if (free(s, a)) return { s, a };
+  }
+  // verses skipped before the custom start point
+  const n = count(st.riwaya, start.s);
+  for (let a = 1; a <= n; a++) if (free(start.s, a)) return { s: start.s, a };
+  return null;
+}
+
+/** contiguous uncovered range starting at (s,a) sized by the amount */
+export async function rangeFrom(riwaya, s, a, amount) {
+  const verses = await loadSurah(riwaya, s);
+  const cov = coverage(riwaya).get(s);
+  const n = verses.length;
+  let a2 = a;
+  const free = (x) => x <= n && !(cov?.[x - 1]);
+  if (amount.kind === 'ayat') {
+    while (a2 - a + 1 < amount.n && free(a2 + 1)) a2++;
+  } else {
+    while (free(a2 + 1) && linesOf(verses, a, a2 + 1) <= amount.n + 0.5) a2++;
+  }
+  // don't leave a tiny tail at the end of a surah
+  let tail = a2; while (free(tail + 1)) tail++;
+  if (tail > a2 && tail === n && (tail - a2 <= 2 && linesOf(verses, a2 + 1, tail) <= 2)) a2 = tail;
+  return { s, a1: a, a2, lines: linesOf(verses, a, a2) };
+}
+
+export async function todayAssignment() {
+  const st = settings();
+  const lp = learningPassage(st.riwaya);
+  if (lp) return { s: lp.s, a1: lp.a1, a2: lp.a2, lines: lp.lines, passageId: lp.id, resume: true };
+  const pos = nextPosition(st);
+  if (!pos) return null;
+  return rangeFrom(st.riwaya, pos.s, pos.a, st.amount);
+}
+
+export function createLearningPassage(r, riwaya = settings().riwaya) {
+  const p = { id: uid(), riwaya, s: r.s, a1: r.a1, a2: r.a2, lines: r.lines, kind: 'session', state: 'learning', createdAt: new Date().toISOString(), srs: newSrs() };
+  put('passages', p);
+  return p;
+}
+
+/** import verses memorised before using the app; never duplicates covered verses */
+export async function addPrior(riwaya, ranges, strength) {
+  const day = today();
+  const stage = strength === 'strong' ? 4 : strength === 'medium' ? 2 : 1;
+  const spread = strength === 'strong' ? 14 : strength === 'medium' ? 7 : 4;
+  const interval = DEFAULT_INTERVALS[stage];
+  const chunks = [];
+  // merge overlapping selections first (e.g. a surah picked and its juz picked)
+  const want = new Map();
+  for (const [s, from, to] of ranges) { const set = want.get(s) || new Set(); for (let a = from; a <= to; a++) set.add(a); want.set(s, set); }
+  const merged = [];
+  for (const [s, set] of [...want.entries()].sort((x, y) => x[0] - y[0])) {
+    const vs = [...set].sort((x, y) => x - y);
+    let a = vs[0], prev = vs[0];
+    for (const v of vs.slice(1)) { if (v !== prev + 1) { merged.push([s, a, prev]); a = v; } prev = v; }
+    merged.push([s, a, prev]);
+  }
+  for (const [s, from, to] of merged) {
+    const verses = await loadSurah(riwaya, s);
+    const cov = coverage(riwaya).get(s);
+    let a = from;
+    while (a <= to) {
+      if (cov?.[a - 1]) { a++; continue; }
+      let b = a;
+      // chunk at about one mushaf page; short surahs stay whole
+      while (b + 1 <= to && !cov?.[b] && linesOf(verses, a, b + 1) <= 15) b++;
+      chunks.push({ s, a1: a, a2: b, lines: linesOf(verses, a, b) });
+      a = b + 1;
+    }
+  }
+  chunks.forEach((c, i) => {
+    const due = addDays(day, 1 + Math.floor((i * spread) / Math.max(1, chunks.length)));
+    put('passages', {
+      id: uid(), riwaya, ...c, kind: 'prior', state: 'memorized', createdAt: new Date().toISOString(), memorizedAt: null,
+      srs: { stage, ease: 1, interval, due, last: null, reps: 0, lapses: 0, streak: 0, history: [], reinforce: false },
+    });
+  });
+  return chunks.length;
+}
+
+// ---------- reviews ----------
+export function dueReviews(day = today(), riwaya) {
+  return passagesOf(riwaya).filter((p) => p.state === 'memorized' && p.srs.due <= day).sort((a, b) => priority(b, day) - priority(a, day));
+}
+export function reviewBuckets(day = today()) {
+  const mem = passagesOf().filter((p) => p.state === 'memorized');
+  const week = addDays(day, 7);
+  return {
+    today: mem.filter((p) => p.srs.due === day).sort((a, b) => priority(b, day) - priority(a, day)),
+    overdue: mem.filter((p) => p.srs.due < day).sort((a, b) => priority(b, day) - priority(a, day)),
+    week: mem.filter((p) => p.srs.due > day && p.srs.due <= week).sort((a, b) => a.srs.due.localeCompare(b.srs.due)),
+    weak: mem.filter((p) => passageStatus(p, day) === 'weak').sort((a, b) => priority(b, day) - priority(a, day)),
+    stable: mem.filter((p) => passageStatus(p, day) === 'stable').sort((a, b) => a.srs.due.localeCompare(b.srs.due)),
+  };
+}
+export const reviewMinutes = (list) => Math.round(list.reduce((a, p) => a + 0.8 + (p.lines || 4) * 0.3, 0));
+
+export function estimateSession(assign, dues) {
+  const st = settings();
+  const mpl = levelOf(st.level).mpl;
+  const newMin = assign ? Math.round(4 + (assign.lines || 3) * mpl) : 0;
+  return { newMin, reviewMin: reviewMinutes(dues), total: newMin + reviewMinutes(dues) };
+}
+
+export const isNewDay = (day = today()) => {
+  const st = settings();
+  return !st.paused && st.newDays.includes(new Date().getDay()) && state.kv.skipNewOn !== day;
+};
+export const isReviewDay = () => settings().reviewDays.includes(new Date().getDay());
+
+// ---------- day log ----------
+export function logDay(patch) {
+  const d = today();
+  const cur = state.days.get(d) || { d, sec: 0, newAyat: 0, reviews: 0, sessions: 0 };
+  const next = { ...cur };
+  for (const [k, v] of Object.entries(patch)) next[k] = (next[k] || 0) + v;
+  return put('days', next);
+}
+export function lastNDays(n, end = today()) {
+  const out = [];
+  const c0 = state.kv.profile?.createdAt, start = c0 ? today(new Date(c0)) : '';
+  for (let i = n - 1; i >= 0; i--) {
+    const d = addDays(end, -i);
+    const rec = state.days.get(d);
+    const dow = new Date(...d.split('-').map((x, j) => (j === 1 ? +x - 1 : +x))).getDay();
+    const st = settings();
+    out.push({ d, dow, rec, active: !!rec && (rec.sec >= 60 || rec.reviews > 0 || rec.sessions > 0), planned: d >= start && (st.newDays.includes(dow) || st.reviewDays.includes(dow)) });
+  }
+  return out;
+}
+
+// ---------- stats ----------
+export function stats(riwaya = settings().riwaya) {
+  const meta = getMeta();
+  const cov = coverage(riwaya);
+  const byStatus = [0, 0, 0, 0, 0];
+  const total = totalVerses(riwaya);
+  const surahs = meta.surahs.map((s) => {
+    const n = riwaya === 'warsh' ? s.w.c : s.h.c;
+    const arr = cov.get(s.n);
+    const c = [0, 0, 0, 0, 0];
+    if (arr) for (const x of arr) c[x]++; else c[0] = n;
+    for (let i = 0; i < 5; i++) byStatus[i] += c[i];
+    return { n: s.n, total: n, c, mem: c[2] + c[3] + c[4] };
+  });
+  const memorized = byStatus[2] + byStatus[3] + byStatus[4];
+  const juz = juzRanges(riwaya).map((j) => {
+    let mem = 0;
+    for (const [s, a1, a2] of j.parts) { const arr = cov.get(s); if (arr) for (let a = a1; a <= a2; a++) if (arr[a - 1] >= 2) mem++; }
+    return { j: j.j, total: j.total, mem };
+  });
+  // remaining mushaf lines (estimate from verse share of each surah)
+  let remLines = 0;
+  for (const s of surahs) remLines += surahLines(riwaya, s.n) * ((s.total - s.mem - s.c[1]) / s.total);
+  return { total, memorized, byStatus, pct: memorized / total, surahs, juz, remLines, remaining: total - memorized };
+}
+
+export function reviewSuccess(days = 30) {
+  const from = addDays(today(), -days);
+  const rs = [...state.reviews.values()].filter((r) => r.d >= from && r.g >= 0);
+  if (!rs.length) return null;
+  return { rate: rs.filter((r) => r.g >= 2).length / rs.length, n: rs.length };
+}
+
+export function mostForgotten(limit = 5) {
+  return passagesOf().filter((p) => p.srs.lapses > 0 || p.srs.history.some((h) => h.g <= 1))
+    .map((p) => ({ p, score: p.srs.lapses * 2 + p.srs.history.filter((h) => h.g <= 1).length }))
+    .sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.p);
+}
+
+/** completion estimate in days, from observed pace (if any) or the plan */
+export function estimateCompletion(st = settings()) {
+  const s = stats(st.riwaya);
+  if (!s.remaining) return { days: 0 };
+  const perWeekDays = st.newDays.length || 1;
+  const from = addDays(today(), -28);
+  const recent = [...state.days.values()].filter((d) => d.d >= from).reduce((a, d) => a + (d.newAyat || 0), 0);
+  const firstDay = [...state.days.keys()].sort()[0];
+  const observed = firstDay && diffDays(today(), firstDay) >= 14 && recent > 0 ? recent / 28 : null;
+  let perDay;
+  if (observed) perDay = observed;
+  else if (st.amount.kind === 'ayat') perDay = (st.amount.n * perWeekDays) / 7;
+  else perDay = ((st.amount.n * perWeekDays) / 7) * (s.remaining / Math.max(1, s.remLines));
+  if (st.paused || perDay <= 0) return { days: null, observed: !!observed };
+  return { days: Math.ceil(s.remaining / perDay), observed: !!observed, perDay };
+}
+
+export const rangeLabel = (p) => `${surahName(p.s)} ${p.a1 === p.a2 ? p.a1 : `${p.a1}–${p.a2}`}`;
+
+// ---------- adaptive advice (never applied without the user's approval) ----------
+export function advice() {
+  const st = settings();
+  const day = today();
+  const out = [];
+  const dismissed = state.kv.dismissed || {};
+  const mem = passagesOf().filter((p) => p.state === 'memorized');
+  const overdue = mem.filter((p) => p.srs.due < day);
+  const due = mem.filter((p) => p.srs.due <= day);
+  const actDays = [...state.days.values()].filter((d) => d.sec >= 60 || d.reviews || d.sessions).map((d) => d.d).sort();
+  const lastActive = actDays.filter((d) => d < day).pop();
+  const away = lastActive ? diffDays(day, lastActive) : 0;
+
+  if (away >= 3 && mem.length) {
+    out.push({ id: 'away-' + lastActive, tone: 'calm', title: 'مرحباً بعودتك', text: `مضت ${away} ${away <= 10 ? 'أيام' : 'يوماً'} منذ آخر جلسة، وهذا يحدث. محفوظك كله ما زال هنا.${overdue.length > 3 ? ' يمكن توزيع المراجعات المتأخرة على الأيام القادمة بدل تكدّسها اليوم.' : ''}`, actions: overdue.length > 3 ? [{ id: 'spread', label: 'وزّع المتأخر على الأيام القادمة' }, { id: 'reviewDay', label: 'اجعل اليوم للمراجعة فقط' }] : [{ id: 'reviewDay', label: 'اجعل اليوم للمراجعة فقط' }] });
+  }
+  const load = reviewMinutes(due);
+  if (due.length && (load > st.minutes * 0.7 || overdue.length >= 8) && state.kv.skipNewOn !== day && !st.paused) {
+    out.push({ id: 'load-' + day, tone: 'warn', title: 'المراجعات كثيرة اليوم', text: `تحتاج المراجعات المستحقة نحو ${load} دقيقة من وقتك (${st.minutes} دقيقة). نقترح يوم تثبيت بلا حفظ جديد، أو تخفيف المقدار مؤقتاً.`, actions: [{ id: 'reviewDay', label: 'يوم تثبيت اليوم' }, ...(st.amount.id !== 'a1' ? [{ id: 'reduce', label: 'خفّض المقدار' }] : [])] });
+  }
+  // performance of recent new passages: in-session final self-evaluation + first reviews
+  const recentSessions = [...state.sessions.values()].filter((s) => s.completedAt).sort((a, b) => a.completedAt.localeCompare(b.completedAt)).slice(-5);
+  const firstGrades = recentSessions.map((s) => { const p = state.passages.get(s.passageId); return p?.srs.history.find((h) => h.d > s.completedAt.slice(0, 10))?.g; }).filter((g) => g !== undefined);
+  const weakCount = recentSessions.filter((s) => s.grade <= 1).length + firstGrades.filter((g) => g <= 1).length;
+  if (recentSessions.length >= 3 && weakCount >= 3 && st.amount.id !== 'a1') {
+    out.push({ id: 'struggle-' + recentSessions[recentSessions.length - 1].id, tone: 'calm', title: 'خفّف لتثبت', text: 'الجلسات الأخيرة كانت صعبة على الحفظ. مقدار أصغر مع إتقان أفضل من مقدار أكبر يتفلّت.', actions: [{ id: 'reduce', label: 'خفّض المقدار' }] });
+  }
+  if (recentSessions.length >= 5 && recentSessions.every((s) => s.grade === 3 && s.sec <= st.minutes * 60 * 0.75) && firstGrades.length >= 3 && firstGrades.every((g) => g === 3) && st.amount.id !== 'p' && overdue.length === 0) {
+    out.push({ id: 'increase-' + recentSessions[recentSessions.length - 1].id, tone: 'gold', title: 'حفظك ثابت ومريح', text: 'أتممت الجلسات الأخيرة بإتقان وفي وقت أقل من المتاح. يمكنك زيادة المقدار قليلاً إن شئت.', actions: [{ id: 'increase', label: 'زد المقدار درجة' }] });
+  }
+  const forgot = mem.filter((p) => p.srs.lapses >= 3);
+  if (forgot.length) {
+    const p = forgot.sort((a, b) => b.srs.lapses - a.srs.lapses)[0];
+    out.push({ id: 'forgot-' + p.id + '-' + p.srs.lapses, tone: 'calm', title: 'مقطع يتكرر نسيانه', text: `«${rangeLabel(p)}» تكرر نسيانه ${p.srs.lapses} مرات. صار يُعرض عليك أكثر؛ وجلسة تثبيت قصيرة له الآن تفيد كثيراً.`, actions: [{ id: 'reinforce:' + p.id, label: 'ثبّته الآن' }] });
+  }
+  return out.filter((a) => !dismissed[a.id]);
+}
+
+export function stepAmount(dir) {
+  const st = settings();
+  const i = AMOUNTS.findIndex((a) => a.id === st.amount.id);
+  let idx = i;
+  if (i < 0) { // custom: nearest preset by size
+    const size = st.amount.kind === 'ayat' ? st.amount.n * 1.3 : st.amount.n;
+    idx = AMOUNTS.findIndex((a) => (a.kind === 'ayat' ? a.n * 1.3 : a.n) >= size); if (idx < 0) idx = AMOUNTS.length - 1;
+  }
+  const next = AMOUNTS[Math.max(0, Math.min(AMOUNTS.length - 1, idx + dir))];
+  return { id: next.id, kind: next.kind, n: next.n };
+}
+
+/** spread overdue reviews over the next days without losing any */
+export function spreadOverdue() {
+  const day = today();
+  const overdue = passagesOf().filter((p) => p.state === 'memorized' && p.srs.due < day).sort((a, b) => priority(b, day) - priority(a, day));
+  const perDay = Math.max(3, Math.ceil(overdue.length / 5));
+  overdue.forEach((p, i) => put('passages', { ...p, srs: { ...p.srs, due: addDays(day, Math.floor(i / perDay)) } }));
+  return overdue.length;
+}
