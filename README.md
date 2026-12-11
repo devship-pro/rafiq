@@ -3,7 +3,7 @@
 An Arabic (RTL), local-first web app (PWA) that coaches Quran memorization step by step:
 retrieval practice, spaced review, meaning, listening, and progress — for **ورش عن نافع** or **حفص عن عاصم**.
 
-No account, no backend, no paid API, no build step, no npm dependencies. All your data stays in your browser (IndexedDB).
+No account, no paid API, no build step, no npm dependencies. All your data stays in your browser (IndexedDB); syncing between your own devices is optional.
 
 ## Run it
 
@@ -35,10 +35,28 @@ Any static server works too (the app is plain HTML/CSS/ES modules). A service wo
 - **Export / import:** الإعدادات ← البيانات. Backups are JSON with a schema version; older backups are migrated on import, and the last import can be undone.
 - Clearing site data in the browser deletes everything — export a backup first.
 
+## Sync between devices (optional, free)
+Each person can link their phone and computer: الإعدادات ← المزامنة بين الأجهزة ← «فعّل المزامنة», then scan the QR code on the other device. No account: a random 32-character sync code is the only key to that person's data.
+
+It uses **Cloud Firestore** on Firebase's free Spark plan through its REST API (no SDK). The section stays hidden until `js/sync-config.js` is filled in.
+
+**One-time setup (owner of the deployment):**
+1. console.firebase.google.com → **Add project** (Analytics off).
+2. **Build → Firestore Database → Create database** → production mode → pick a region.
+3. **Firestore → Rules** → paste the contents of [`firestore.rules`](firestore.rules) → **Publish**.
+4. **Project settings → General → Your apps → Web (`</>`)** → register an app → copy `apiKey` and `projectId` into [`js/sync-config.js`](js/sync-config.js) → commit and push.
+
+The API key is public by design; the rules protect the data (documents can be read or written only by exact code, never listed).
+
+**How it works:** changes are batched (pushed ~30 s after you stop, at most every 5 min while busy, and when the app goes to the background) and pulled when the app opens, regains focus, or every 3 minutes. Each record keeps its last-change time and the newest wins; deletions leave a marker; study-time counters are kept per device and added up; appearance settings stay per device. Every commit is conditional on nothing having changed since it was read, so two devices never overwrite each other. Restoring a backup replaces the data on all linked devices.
+
+**Free-tier capacity (approx.):** a typical person stores 20–60 KB and uses ~10–20 writes per active day, so the free 1 GiB / 20,000 writes per day covers roughly a thousand daily active users. Past that, sync pauses until the daily reset (no charges on Spark); everything keeps working offline on each device.
+
 ## Sources (never mixed between riwayat)
 - **Quran text:** King Fahd Glorious Quran Printing Complex (KFGQPC) Unicode text — Hafs v18 and Warsh v10 — and their matching fonts, via the `thetruetruth/quran-data-kfgqpc` repository.
 - **Tafsir:** التفسير الميسر (King Fahd Complex), via api.alquran.cloud, keyed to Hafs numbering. In Warsh, tafsir is shown through a word-aligned Warsh→Hafs verse map, labelled "(بترقيم حفص …)" where numbering differs.
 - **Surah metadata** (Meccan/Medinan, hizb quarters, sajdas): api.alquran.cloud `quran-uthmani`.
+- **QR codes:** qrcode-generator by Kazuhiko Arase (MIT), vendored in `js/vendor/qrcode.js`.
 - **Audio:** everyayah.com verse-by-verse recitations. Warsh: Abdul Basit (Warsh numbering); Ibrahim Al-Dosary and Yassin Al-Jazaery (Hafs-numbered files, played through the verse map).
 
 ## Honest limits
@@ -66,6 +84,9 @@ js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normaliza
 js/srs.js               spaced-repetition scheduling
 js/plan.js              settings, daily assignment, coverage, stats, advice
 js/audio.js             reciters, player, offline audio cache
+js/sync.js              optional device sync (Firestore REST), merge rules
+js/sync-config.js       Firebase apiKey + projectId (empty = sync hidden)
+firestore.rules         security rules to publish in the Firebase console
 js/views/*.js           onboarding, home, session (8 steps), review, mushaf, progress, notebook, settings
 tools/                  data build script + dev server
 ```

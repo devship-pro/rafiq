@@ -22,6 +22,7 @@ const VIEWS = {
   progress: () => import('./views/progress.js'),
   notebook: () => import('./views/notebook.js'),
   settings: () => import('./views/settings.js'),
+  sync: () => import('./views/sync.js'),
 };
 
 let cleanup = null, tracking = false, renderToken = 0;
@@ -43,10 +44,10 @@ async function route() {
   const token = ++renderToken;
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
   const onboarded = state.kv.profile?.onboarded;
-  if (!onboarded && name !== 'onboarding') { location.replace('#/onboarding'); return; }
+  if (!onboarded && name !== 'onboarding' && name !== 'sync') { location.replace('#/onboarding'); return; }
   const key = VIEWS[name] ? name : 'home';
   const nav = $('#nav');
-  nav.hidden = key === 'onboarding';
+  nav.hidden = key === 'onboarding' || !onboarded;
   $('#shell').classList.toggle('no-nav', nav.hidden);
   nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === key && a.setAttribute('aria-current', 'page')));
   try { cleanup?.(); } catch { /* ignore */ }
@@ -81,12 +82,21 @@ async function boot() {
   nav.insertAdjacentHTML('beforeend', NAV.map((n) => `<a href="#/${n.r}" data-r="${n.r}">${icon(n.ic)}<span>${n.label}</span></a>`).join(''));
   applyPrefs();
   startSky();
-  onChange((store) => { if (store === 'kv' || store === 'all') applyPrefs(); });
+  onChange((store) => { if (store === 'kv' || store === 'all' || store === 'remote') applyPrefs(); });
   window.addEventListener('hashchange', route);
   window.addEventListener('save-error', () => toast('تعذّر الحفظ في التخزين المحلي. صدّر نسخة احتياطية من الإعدادات.', 'warn'));
   const online = () => document.documentElement.classList.toggle('offline', !navigator.onLine);
   window.addEventListener('online', online); window.addEventListener('offline', online); online();
   route();
+  // optional sync between devices
+  import('./sync.js').then((m) => m.startSync());
+  window.addEventListener('sync-stopped', () => toast('حُذفت النسخة السحابية من جهاز آخر، فتوقفت المزامنة هنا. بياناتك باقية على هذا الجهاز.', 'warn'));
+  window.addEventListener('sync-applied', () => {
+    // data arrived from another device: refresh the page unless the user is in the middle of something
+    const name = location.hash.replace(/^#\/?/, '').split('/');
+    const busy = name[0] === 'session' || name[0] === 'onboarding' || name[0] === 'sync' || (name[0] === 'review' && name[1]) || document.querySelector('.sheet-back');
+    if (!busy) route(); else if (name[0] !== 'sync') toast('وصلت تحديثات من جهازك الآخر');
+  });
   // study time: counted only while a session or review is open and visible
   setInterval(() => { if (tracking && document.visibilityState === 'visible') logDay({ sec: 15 }); }, 15000);
   setInterval(checkReminder, 60000); checkReminder();

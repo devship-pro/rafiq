@@ -1,0 +1,130 @@
+// Sync between devices: settings section, link sheet, and the #/sync/<code> pairing page (opened from the QR code).
+import { state } from '../db.js';
+import { syncAvailable, syncInfo, SYNC_ERRORS, enableSync, linkSync, disableSync, deleteCloud, syncNow, formatCode, cleanCode, pairLink, CODE_RE } from '../sync.js';
+import { icon, esc, toast, sheet, confirmSheet } from '../ui.js';
+import { go } from '../main.js';
+import qrcode from '../vendor/qrcode.js';
+
+const hasLocalData = () => state.passages.size > 0 || !!state.kv.profile?.onboarded;
+const errText = (code) => SYNC_ERRORS[code] || (code === 'invalid' ? 'الرمز غير صحيح. يتكوّن من 32 حرفاً ورقماً.' : SYNC_ERRORS.server);
+
+export function statusText() {
+  const at = syncInfo.at || state.kv.syncState?.at;
+  const time = at ? new Date(at).toLocaleString('ar-MA', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) : '';
+  if (syncInfo.state === 'syncing') return { cls: 'muted', text: 'جارٍ المزامنة…' };
+  if (syncInfo.state === 'error') return { cls: 'warn', text: errText(syncInfo.err) };
+  if (syncInfo.state === 'offline') return { cls: 'muted', text: SYNC_ERRORS.offline };
+  return { cls: 'teal', text: at ? `متزامن · آخر مزامنة ${time}` : 'بانتظار أول مزامنة' };
+}
+// keep any visible status line current
+window.addEventListener('sync-status', () => {
+  const s = statusText();
+  document.querySelectorAll('[data-sync-status]').forEach((el) => { el.className = 'small ' + s.cls; el.textContent = s.text; });
+});
+
+function qrSVG(text) {
+  const q = qrcode(0, 'M');
+  q.addData(text);
+  q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true, title: 'رمز ربط جهاز آخر' });
+}
+
+/** settings section body ('' when sync is not configured on this deployment) */
+export function syncSection() {
+  if (!syncAvailable()) return '';
+  const cfg = state.kv.sync;
+  if (!cfg) {
+    return `<p class="small">احفظ في حاسوبك وأكمل في هاتفك: تُزامَن خطتك ومحفوظك ومراجعاتك وملاحظاتك تلقائياً بين أجهزتك.</p>
+      <div class="row wrap gap mt"><button class="btn teal" data-sync-enable>${icon('cloud')} فعّل المزامنة</button><button class="btn ghost" data-sync-link>${icon('link')} لديّ رمز من جهاز آخر</button></div>
+      <p class="tiny muted mt-s">اختيارية ومجانية، ودون حساب أو بريد. تُحفظ نسخة من بياناتك في خدمة Firebase من Google، ولا يصل إليها إلا من يملك رمزك السري. يبقى التطبيق يعمل دون اتصال، وتتم المزامنة حين يعود الاتصال.</p>`;
+  }
+  const s = statusText();
+  const link = pairLink(cfg.id);
+  return `<div class="row between wrap gap"><p class="${'small ' + s.cls}" data-sync-status role="status">${esc(s.text)}</p><button class="btn sm ghost" data-sync-now>${icon('review')} زامن الآن</button></div>
+    <div class="pair mt">
+      <div class="qr" aria-hidden="false">${qrSVG(link)}</div>
+      <div class="grow">
+        <b style="font-weight:500">أضف جهازاً آخر</b>
+        <p class="small muted mt-s">امسح الرمز بكاميرا الهاتف، أو افتح التطبيق على الجهاز الآخر واختر «لديّ رمز من جهاز آخر» وأدخل:</p>
+        <p class="code mt-s" dir="ltr">${esc(formatCode(cfg.id))}</p>
+        <div class="row wrap gap-s mt-s"><button class="btn sm ghost" data-sync-copy>${icon('copy')} انسخ رابط الربط</button>${navigator.share ? `<button class="btn sm ghost" data-sync-share>${icon('share')} أرسله</button>` : ''}</div>
+      </div>
+    </div>
+    <p class="tiny warn mt">هذا الرمز مفتاح بياناتك: من يملكه يستطيع رؤيتها وتعديلها. أرسله لأجهزتك فقط ولا تنشره.</p>
+    <div class="row wrap gap mt"><button class="btn sm ghost" data-sync-off>إيقاف المزامنة على هذا الجهاز</button><button class="btn sm danger" data-sync-delete>${icon('trash')} حذف النسخة السحابية</button></div>`;
+}
+
+/** handle a click inside the settings sync section. Returns true when handled. */
+export async function syncClick(b, rerender) {
+  const ds = b.dataset;
+  if (ds.syncEnable !== undefined) {
+    b.disabled = true; b.textContent = 'جارٍ التفعيل…';
+    const err = await enableSync();
+    if (err) { toast(errText(err), 'warn'); await disableSync(); } else toast('فُعّلت المزامنة. أضف جهازك الآخر بمسح الرمز.', 'gold');
+    rerender(); return true;
+  }
+  if (ds.syncLink !== undefined) { linkSheet({ onDone: rerender }); return true; }
+  if (ds.syncNow !== undefined) { await syncNow(); if (syncInfo.state === 'ok') toast('تمت المزامنة'); return true; }
+  if (ds.syncCopy !== undefined) {
+    try { await navigator.clipboard.writeText(pairLink(state.kv.sync.id)); toast('نُسخ رابط الربط؛ افتحه على جهازك الآخر'); }
+    catch { toast('تعذّر النسخ؛ انسخ الرمز يدوياً'); }
+    return true;
+  }
+  if (ds.syncShare !== undefined) { navigator.share({ title: 'رفيق القرآن — ربط جهاز', url: pairLink(state.kv.sync.id) }).catch(() => {}); return true; }
+  if (ds.syncOff !== undefined) {
+    if (!(await confirmSheet('إيقاف المزامنة على هذا الجهاز؟', 'تبقى بياناتك على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي. يمكنك الربط من جديد بالرمز نفسه.', 'أوقف المزامنة'))) return true;
+    await disableSync(); toast('أُوقفت المزامنة على هذا الجهاز'); rerender(); return true;
+  }
+  if (ds.syncDelete !== undefined) {
+    if (!(await confirmSheet('حذف النسخة السحابية؟', 'ستُحذف بياناتك من السحابة نهائياً، وتتوقف المزامنة على كل أجهزتك. تبقى البيانات على كل جهاز كما هي.', 'احذف من السحابة', true))) return true;
+    try { await deleteCloud(); toast('حُذفت النسخة السحابية'); } catch (e) { toast(errText(e.code), 'warn'); }
+    rerender(); return true;
+  }
+  return false;
+}
+
+/** ask for a code (or use one from a link) and link this device */
+export function linkSheet({ code = '', onDone } = {}) {
+  const local = hasLocalData();
+  sheet(`<h2 class="sheet-title">ربط هذا الجهاز</h2>
+    <p class="muted small">على جهازك الأول: الإعدادات ← المزامنة بين الأجهزة، ثم امسح الرمز أو انسخه.</p>
+    <label class="field mt"><span>رمز المزامنة</span><input type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx-…" value="${esc(code ? formatCode(code) : '')}" data-code style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em"></label>
+    ${local ? `<fieldset class="field mt" style="border:0;padding:0;margin-inline:0"><legend class="small" style="margin-bottom:6px">على هذا الجهاز بيانات أيضاً:</legend>
+      <label class="radio-row"><input type="radio" name="lm" value="merge" checked><span><b style="font-weight:500">ادمج بيانات الجهازين</b><br><span class="tiny muted">يبقى كل محفوظك ومراجعاتك من الجهازين، وتُعتمد إعدادات الجهاز الأول.</span></span></label>
+      <label class="radio-row mt-s"><input type="radio" name="lm" value="replace"><span><b style="font-weight:500">استبدل بيانات هذا الجهاز</b><br><span class="tiny muted">مناسب إن كان هذا الجهاز جديداً أو للتجربة فقط.</span></span></label></fieldset>` : ''}
+    <p class="small warn mt-s" data-err hidden></p>
+    <div class="row gap end mt"><button class="btn ghost" data-close>تراجع</button><button class="btn primary" data-go>${icon('link')} اربط</button></div>`, {
+    label: 'ربط هذا الجهاز',
+    onMount: (el, close) => {
+      const go1 = el.querySelector('[data-go]'), err = el.querySelector('[data-err]');
+      go1.addEventListener('click', async () => {
+        const c = cleanCode(el.querySelector('[data-code]').value);
+        if (!CODE_RE.test(c)) { err.hidden = false; err.textContent = errText('invalid'); return; }
+        const mode = el.querySelector('input[name=lm]:checked')?.value || 'replace';
+        go1.disabled = true; go1.textContent = 'جارٍ الربط…'; err.hidden = true;
+        if (state.kv.sync && state.kv.sync.id !== c) await disableSync();
+        const e = await linkSync(c, mode);
+        if (e) { if (e === 'notfound' || e === 'invalid' || e === 'denied') await disableSync(); err.hidden = false; err.textContent = errText(e); go1.disabled = false; go1.innerHTML = `${icon('link')} اربط`; return; }
+        close();
+        toast('رُبط هذا الجهاز وتمت المزامنة', 'gold');
+        if (onDone) onDone(); else go('#/home');
+      });
+    },
+  });
+}
+
+/** #/sync/<code>: opened from the QR code or a shared link */
+export async function render(root, params) {
+  const code = cleanCode(params[0]);
+  if (!syncAvailable()) { root.innerHTML = `<div class="card empty">${icon('info')}<h2>المزامنة غير متاحة</h2><p class="muted mt-s">هذه النسخة من التطبيق لم تُعدّ للمزامنة.</p><a class="btn mt" href="#/home">إلى الرئيسية</a></div>`; return; }
+  if (state.kv.sync?.id === code) { toast('هذا الجهاز مربوط بالفعل'); go('#/home'); return; }
+  root.innerHTML = `<section class="card center" style="margin-top:6vh;padding:30px 20px">
+    <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><use href="#logo"/></svg>
+    <h1 class="mt">ربط هذا الجهاز</h1>
+    <p class="muted mt-s">سيُزامَن هذا الجهاز مع جهازك الآخر: الخطة والمحفوظ والمراجعات والملاحظات.</p>
+    <p class="code mt" dir="ltr">${esc(formatCode(code))}</p>
+    <div class="row wrap gap mt" style="justify-content:center"><button class="btn primary" data-open>${icon('link')} متابعة الربط</button><a class="btn ghost" href="#/home">ليس الآن</a></div>
+  </section>`;
+  root.onclick = (e) => { if (e.target.closest('[data-open]')) linkSheet({ code }); };
+  setTimeout(() => linkSheet({ code }), 150);
+}

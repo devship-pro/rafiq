@@ -6,6 +6,7 @@ import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes , countWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
+import { syncSection, syncClick } from './sync.js';
 
 export async function render(root, params) {
   const st = settings();
@@ -57,6 +58,7 @@ export async function render(root, params) {
   ${section('notify', 'التذكير اليومي', 'bell', `
     ${'Notification' in window ? `${toggle('notify.on', st.notify.on && Notification.permission === 'granted', 'ذكّرني بوردي اليومي', Notification.permission === 'denied' ? 'الإشعارات محظورة في المتصفح؛ فعّلها من إعدادات الموقع' : 'يعمل حين يكون التطبيق مفتوحاً أو مثبتاً ونشطاً في الخلفية')}
       <label class="field mt-s" style="max-width:200px"><span class="tiny">الوقت</span><input type="time" value="${st.notify.time}" data-set="notify.time"></label>` : '<p class="small muted">متصفحك لا يدعم الإشعارات.</p>'}`)}
+  ${syncSection() ? section('sync', 'المزامنة بين الأجهزة', 'cloud', syncSection()) : ''}
   ${section('data', 'البيانات والنسخ الاحتياطي', 'download', `
     <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} تصدير نسخة احتياطية</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} استعادة من ملف<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? '<button class="btn ghost" data-undoimport>التراجع عن آخر استعادة</button>' : ''}</div>
     <p class="tiny muted mt-s">النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن.</p>
@@ -81,6 +83,7 @@ export async function render(root, params) {
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const ds = b.dataset;
+    if (await syncClick(b, async () => { const y = scrollY; await render(root, []); scrollTo(0, y); })) return;
     if (ds.riwaya && ds.riwaya !== st.riwaya) return switchRiwaya(ds.riwaya);
     if (ds.startmode) return set({ startMode: ds.startmode, order: ds.startmode === 'amma' ? 'desc' : ds.startmode === 'mushaf' ? 'asc' : st.order, start: ds.startmode === 'custom' ? st.start : st.start });
     if (ds.amount) {
@@ -96,11 +99,11 @@ export async function render(root, params) {
     if (ds.export !== undefined) { downloadFile(`rafiq-quran-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1)); await setKV('lastExport', new Date().toISOString()); toast('صُدّرت النسخة الاحتياطية'); return; }
     if (ds.undoimport !== undefined) {
       if (!(await confirmSheet('التراجع عن الاستعادة؟', 'ستعود بياناتك كما كانت قبل آخر استعادة من ملف.', 'أرجِع بياناتي السابقة'))) return;
-      const prev = state.kv.preImport; await replaceAll(migrate(prev)); applyPrefs(); toast('استُعيدت بياناتك السابقة'); return render(root, []);
+      const prev = state.kv.preImport; await replaceAll(migrate(prev), { epoch: true }); applyPrefs(); toast('استُعيدت بياناتك السابقة'); return render(root, []);
     }
     if (ds.offline !== undefined) return downloadAllData(b);
     if (ds.wipe !== undefined) {
-      if (!(await confirmSheet('حذف كل البيانات؟', 'سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً.', 'احذف كل شيء', true))) return;
+      if (!(await confirmSheet('حذف كل البيانات؟', `سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً.${state.kv.sync ? ' وتتوقف المزامنة على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي.' : ''}`, 'احذف كل شيء', true))) return;
       await wipe(); toast('حُذفت البيانات'); go('#/onboarding');
     }
   };
@@ -149,12 +152,12 @@ export async function render(root, params) {
     try { snap = JSON.parse(await file.text()); validate(snap); snap = migrate(snap); }
     catch (err) { input.value = ''; return toast(err?.message === 'newer' ? 'هذه النسخة من إصدار أحدث من التطبيق' : 'الملف ليس نسخة احتياطية صالحة لرفيق القرآن'); }
     const pc = (snap.passages || []).length, nc = (snap.notes || []).length;
-    const ok = await confirmSheet('استعادة النسخة الاحتياطية؟', `تحوي ${countWord(pc, "مقطعاً واحداً", "مقطعين", "مقاطع", "مقطعاً")} و${countWord(nc, "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")}${snap.exportedAt ? '، صُدّرت ' + new Date(snap.exportedAt).toLocaleDateString('ar-MA') : ''}. ستحل محل بياناتك الحالية، ويمكنك التراجع بعدها.`, 'استعادة');
+    const ok = await confirmSheet('استعادة النسخة الاحتياطية؟', `تحوي ${countWord(pc, "مقطعاً واحداً", "مقطعين", "مقاطع", "مقطعاً")} و${countWord(nc, "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")}${snap.exportedAt ? '، صُدّرت ' + new Date(snap.exportedAt).toLocaleDateString('ar-MA') : ''}. ستحل محل بياناتك الحالية${state.kv.sync ? ' على كل أجهزتك المتزامنة' : ''}، ويمكنك التراجع بعدها.`, 'استعادة');
     input.value = '';
     if (!ok) return;
     const before = snapshot(); delete before.kv.preImport;
     snap.kv = { ...(snap.kv || {}), preImport: before };
-    await replaceAll(snap);
+    await replaceAll(snap, { epoch: true });
     applyPrefs();
     toast('استُعيدت البيانات', 'gold');
     render(root, []);

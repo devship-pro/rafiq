@@ -3,6 +3,7 @@ import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } 
 import { AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
 import { icon, esc, toast, minutes, versesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
+import { syncAvailable } from '../sync.js';
 
 const MINS = [10, 15, 20, 30, 45, 60, 90];
 
@@ -40,7 +41,8 @@ export async function render(root) {
         <div class="card tight"><b class="teal">احفظ</b><p class="small muted">خطوات متدرجة واسترجاع نشط</p></div>
         <div class="card tight"><b style="color:var(--blue)">ثبّت</b><p class="small muted">مراجعة متباعدة تتكيّف معك</p></div>
       </div>
-      <p class="tiny muted mt">بياناتك تبقى على جهازك. لا حساب ولا خادم.</p>
+      <p class="tiny muted mt">بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب${syncAvailable() ? "؛ والمزامنة بين أجهزتك اختيارية" : ""}.</p>
+      ${syncAvailable() ? `<button class="link small mt" data-pair>تستخدم التطبيق على جهاز آخر؟ اربط هذا الجهاز</button>` : ''}
     </div>`,
     () => `<h1>بأي رواية تقرأ؟</h1><p class="lead">يُعرض النص والصوت والترقيم بحسب الرواية، ولا تُخلط الروايتان أبداً. يمكنك التغيير لاحقاً.</p>
       <div class="stack" role="radiogroup" aria-label="الرواية">
@@ -133,6 +135,7 @@ export async function render(root) {
 
   root.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pair !== undefined) { import('./sync.js').then((m) => m.linkSheet()); return; }
     if (t.dataset.next !== undefined) {
       if (d.step === 3 && d.startMode === 'custom') { const n = count(d.riwaya, d.start.s); if (!(d.start.a >= 1 && d.start.a <= n)) return toast(`رقم الآية بين 1 و${n}`); }
       if (d.step === 5 && !d.reviewDays.length) return toast('اختر يوماً واحداً على الأقل للمراجعة');

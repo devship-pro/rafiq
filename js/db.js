@@ -21,11 +21,16 @@ export function migrate(snap) {
 
 let db;
 export const state = { kv: {}, passages: new Map(), reviews: new Map(), notes: new Map(), days: new Map(), sessions: new Map() };
+// last-change time per kv key (ms); records carry their own _u. Used to merge between devices.
+export const kvU = {};
+// kv keys that belong to this device only: never exported, never synced, kept across imports
+export const LOCAL_KV = new Set(['schema', 'preImport', 'sync', 'syncState', 'device', 'remindedOn', 'lastExport', '_tomb', '_epoch']);
 const listeners = new Set();
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export let rev = 0;
 let pending = 0, emitTimer;
-function emit(store) { rev++; clearTimeout(emitTimer); emitTimer = setTimeout(() => listeners.forEach((f) => f(store)), 0); }
+let emitKeys = new Set();
+function emit(store, key) { rev++; emitKeys.add(store === 'kv' ? 'kv:' + key : store); clearTimeout(emitTimer); emitTimer = setTimeout(() => { const ks = emitKeys; emitKeys = new Set(); listeners.forEach((f) => f(store, ks)); }, 0); }
 
 function open() {
   return new Promise((res, rej) => {
@@ -42,7 +47,7 @@ export async function init() {
   db = await open();
   for (const s of STORES) {
     const rows = await all(s);
-    if (s === 'kv') for (const r of rows) state.kv[r.k] = r.v;
+    if (s === 'kv') for (const r of rows) { state.kv[r.k] = r.v; kvU[r.k] = r.u || 0; }
     else for (const r of rows) state[s].set(r[KEYS[s]], r);
   }
   // data migration for stored data
@@ -51,6 +56,7 @@ export async function init() {
     const snap = migrate(snapshot());
     await replaceAll(snap);
   } else if (!state.kv.schema) await setKV('schema', SCHEMA);
+  if (!state.kv.device) await setKV('device', Math.random().toString(36).slice(2, 10));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 }
 
@@ -64,16 +70,36 @@ function tx(store, fn) {
   });
 }
 
-export function setKV(k, v) { state.kv[k] = v; emit('kv'); return tx('kv', (s) => s.put({ k, v })); }
-export function delKV(k) { delete state.kv[k]; emit('kv'); return tx('kv', (s) => s.delete(k)); }
-export function put(store, obj) { state[store].set(obj[KEYS[store]], obj); emit(store); return tx(store, (s) => s.put(obj)); }
-export function del(store, key) { state[store].delete(key); emit(store); return tx(store, (s) => s.delete(key)); }
+export function setKV(k, v) { const u = Date.now(); state.kv[k] = v; kvU[k] = u; emit('kv', k); return tx('kv', (s) => s.put({ k, v, u })); }
+export function delKV(k) { delete state.kv[k]; delete kvU[k]; emit('kv', k); if (!LOCAL_KV.has(k)) tomb('kv:' + k); return tx('kv', (s) => s.delete(k)); }
+export function put(store, obj) { obj._u = Date.now(); state[store].set(obj[KEYS[store]], obj); emit(store); return tx(store, (s) => s.put(obj)); }
+export function del(store, key) { state[store].delete(key); emit(store); tomb(store + ':' + key); return tx(store, (s) => s.delete(key)); }
+// deletion markers, so a deletion on one device is not undone by another device's copy
+function tomb(key) { if (!state.kv.sync) return; setKV('_tomb', { ...(state.kv._tomb || {}), [key]: Date.now() }); }
+
+/** apply changes that came from another device (keeps their timestamps; does not count as a local edit) */
+export async function applyRemote({ kv = {}, kvDel = [], puts = {}, dels = {} }) {
+  const stores = ['kv', ...Object.keys(puts), ...Object.keys(dels)].filter((s, i, a) => a.indexOf(s) === i);
+  await new Promise((res, rej) => {
+    const t = db.transaction(stores, 'readwrite');
+    const kos = t.objectStore('kv');
+    for (const [k, [v, u]] of Object.entries(kv)) { state.kv[k] = v; kvU[k] = u; kos.put({ k, v, u }); }
+    for (const k of kvDel) { delete state.kv[k]; delete kvU[k]; kos.delete(k); }
+    for (const [s, rows] of Object.entries(puts)) { const os = t.objectStore(s); for (const r of rows) { state[s].set(r[KEYS[s]], r); os.put(r); } }
+    for (const [s, keys] of Object.entries(dels)) { const os = t.objectStore(s); for (const k of keys) { state[s].delete(k); os.delete(k); } }
+    t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error);
+  });
+  emit('remote');
+}
+export { KEYS, STORES };
 export const isSaving = () => pending > 0;
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export function snapshot() {
-  const o = { app: 'rafiq-quran', schema: state.kv.schema || SCHEMA, exportedAt: new Date().toISOString(), kv: { ...state.kv } };
+  const kv = { ...state.kv };
+  for (const k of ['sync', 'syncState', 'device', '_tomb', '_epoch']) delete kv[k];
+  const o = { app: 'rafiq-quran', schema: state.kv.schema || SCHEMA, exportedAt: new Date().toISOString(), kv };
   for (const s of STORES) if (s !== 'kv') o[s] = [...state[s].values()];
   return o;
 }
@@ -86,22 +112,30 @@ export function validate(snap) {
   return true;
 }
 
-export async function replaceAll(snap) {
+/** replace all data. keepLocal keeps this device's own keys (sync link, device id);
+ *  epoch marks the data as a fresh start that replaces the cloud copy on the next sync */
+export async function replaceAll(snap, { keepLocal = true, epoch = false, kvTimes = null } = {}) {
+  const now = Date.now(), times = {};
+  snap = { ...snap, kv: { ...(snap.kv || {}) } };
+  if (keepLocal) for (const k of ['sync', 'syncState', 'device', '_epoch']) if (state.kv[k] !== undefined) snap.kv[k] = state.kv[k];
+  if (epoch) { snap.kv._epoch = Date.now(); delete snap.kv._tomb; }
   await new Promise((res, rej) => {
     const t = db.transaction(STORES, 'readwrite');
     for (const s of STORES) {
       const os = t.objectStore(s);
       os.clear();
-      if (s === 'kv') for (const [k, v] of Object.entries(snap.kv || {})) os.put({ k, v });
+      if (s === 'kv') for (const [k, v] of Object.entries(snap.kv || {})) { times[k] = kvTimes?.[k] ?? (LOCAL_KV.has(k) ? kvU[k] || now : now); os.put({ k, v, u: times[k] }); }
       else for (const r of snap[s] || []) os.put(r);
     }
     t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error);
   });
   state.kv = { ...(snap.kv || {}) };
+  for (const k of Object.keys(kvU)) delete kvU[k];
+  Object.assign(kvU, times);
   state.kv.schema = SCHEMA;
   await tx('kv', (s) => s.put({ k: 'schema', v: SCHEMA }));
   for (const s of STORES) if (s !== 'kv') { state[s] = new Map(); for (const r of snap[s] || []) state[s].set(r[KEYS[s]], r); }
   emit('all');
 }
 
-export async function wipe() { await replaceAll({ kv: {}, passages: [], reviews: [], notes: [], days: [], sessions: [] }); }
+export async function wipe() { await replaceAll({ kv: { device: state.kv.device }, passages: [], reviews: [], notes: [], days: [], sessions: [] }, { keepLocal: false }); }

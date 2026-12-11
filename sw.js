@@ -1,11 +1,11 @@
 // Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `rafiq-shell-${VERSION}`;
 const DATA = 'rafiq-data-v1';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/sky.js', 'js/verses.js',
-  'js/views/onboarding.js', 'js/views/home.js', 'js/views/session.js', 'js/views/review.js', 'js/views/mushaf.js', 'js/views/progress.js', 'js/views/notebook.js', 'js/views/settings.js',
+  'js/views/onboarding.js', 'js/views/home.js', 'js/views/session.js', 'js/views/review.js', 'js/views/mushaf.js', 'js/views/progress.js', 'js/views/notebook.js', 'js/views/settings.js', 'js/views/sync.js', 'js/sync.js', 'js/sync-config.js', 'js/vendor/qrcode.js',
   'fonts/plex-ar-300.woff2', 'fonts/plex-ar-400.woff2', 'fonts/plex-ar-500.woff2', 'fonts/plex-ar-600.woff2',
   'fonts/plex-lat-300.woff2', 'fonts/plex-lat-400.woff2', 'fonts/plex-lat-500.woff2', 'fonts/plex-lat-600.woff2',
   'fonts/amiri-400.woff2', 'fonts/hafs18.woff2', 'fonts/warsh10.woff2',

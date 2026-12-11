@@ -1,0 +1,25 @@
+rules_version = '2';
+// Rafiq al-Quran sync. Each person's data lives under sync/{code}, where {code} is a random
+// 32-character secret made on their device. Knowing the code is the only way in: documents can be
+// read or written one by one, but never listed, so nobody can discover other people's codes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function validCode(code) { return code.matches('^[a-z2-9]{32}$'); }
+    function smallDoc() {
+      return request.resource.data.keys().hasOnly(['v', 'ep', 'idx', 'data'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000;
+    }
+    match /sync/{code} {
+      allow get, delete: if validCode(code);
+      allow create, update: if validCode(code) && smallDoc();
+      allow list: if false;
+      match /{part}/{doc} {
+        allow get, delete: if validCode(code) && part in ['m', 'x'];
+        allow create, update: if validCode(code) && part in ['m', 'x'] && smallDoc();
+        allow list: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

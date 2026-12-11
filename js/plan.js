@@ -240,7 +240,14 @@ export function logDay(patch) {
   const d = today();
   const cur = state.days.get(d) || { d, sec: 0, newAyat: 0, reviews: 0, sessions: 0 };
   const next = { ...cur };
-  for (const [k, v] of Object.entries(patch)) next[k] = (next[k] || 0) + v;
+  // per-device counters, so two devices studying on the same day add up instead of overwriting each other
+  const dev = state.kv.device || 'local';
+  const by = { ...(cur.by || {}) };
+  if (!cur.by) by[dev] = { sec: cur.sec || 0, newAyat: cur.newAyat || 0, reviews: cur.reviews || 0, sessions: cur.sessions || 0 };
+  const mine = { ...(by[dev] || {}) };
+  for (const [k, v] of Object.entries(patch)) { next[k] = (next[k] || 0) + v; mine[k] = (mine[k] || 0) + v; }
+  by[dev] = mine;
+  next.by = by;
   return put('days', next);
 }
 export function lastNDays(n, end = today()) {
