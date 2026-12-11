@@ -10,7 +10,13 @@ export const AMOUNTS = [
   { id: 'a5', kind: 'ayat', n: 5, label: 'خمس آيات' },
   { id: 'h', kind: 'lines', n: 8, label: 'نصف صفحة' },
   { id: 'tq', kind: 'lines', n: 11, label: 'ثلاثة أرباع صفحة' },
-  { id: 'p', kind: 'lines', n: 15, label: 'صفحة كاملة' },
+  { id: 'p', kind: 'lines', n: 15, label: 'قدر صفحة (١٥ سطراً)' },
+  { id: 'pg', kind: 'page', n: 15, label: 'صفحة المصحف' },
+];
+/** how a new passage is memorised */
+export const METHODS = [
+  { id: 'triple', label: 'الطريقة الثلاثية', short: 'استمع، اقرأ، سمّع', desc: 'صفحة من المصحف: استمع إليها من قارئ متقن، ثم اقرأها بالنظر، ثم سمّعها من ذاكرتك، وكل مرحلة بعدد مرات تحدده.' },
+  { id: 'guided', label: 'الجلسة الموجّهة', short: 'ثماني خطوات', desc: 'آية آية مع التفسير والمفردات، وإخفاء تدريجي، واختبار فهم، وتدبر.' },
 ];
 export const LEVELS = [
   { id: 'new', label: 'مبتدئ', desc: 'أبدأ الحفظ لأول مرة أو منذ مدة طويلة', mpl: 5 },
@@ -46,6 +52,8 @@ export const DEFAULTS = {
   intervals: DEFAULT_INTERVALS,
   mandatory: { prevReview: true, meaning: true, vocab: true, listening: true, memorizeAll: true, linking: true, quiz: false, reciteBlind: true, selfEval: true, reflection: false, teacher: false },
   reps: { look: 3, recall: 2 },
+  method: 'guided',
+  triple: { listen: 3, read: 3, recite: 3 },
   reciter: { hafs: 'Husary_Muallim_128kbps', warsh: 'warsh/warsh_Abdul_Basit_128kbps' },
   quranSize: 1,
   uiSize: 1,
@@ -57,13 +65,14 @@ export const DEFAULTS = {
 
 export function settings() {
   const s = state.kv.settings || {};
-  return { ...DEFAULTS, ...s, mandatory: { ...DEFAULTS.mandatory, ...(s.mandatory || {}) }, reps: { ...DEFAULTS.reps, ...(s.reps || {}) }, reciter: { ...DEFAULTS.reciter, ...(s.reciter || {}) }, notify: { ...DEFAULTS.notify, ...(s.notify || {}) } };
+  return { ...DEFAULTS, ...s, mandatory: { ...DEFAULTS.mandatory, ...(s.mandatory || {}) }, reps: { ...DEFAULTS.reps, ...(s.reps || {}) }, triple: { ...DEFAULTS.triple, ...(s.triple || {}) }, reciter: { ...DEFAULTS.reciter, ...(s.reciter || {}) }, notify: { ...DEFAULTS.notify, ...(s.notify || {}) } };
 }
 export const saveSettings = (patch) => setKV('settings', { ...settings(), ...patch });
 
 export function amountLabel(a) {
   const known = AMOUNTS.find((x) => x.id === a.id);
   if (known) return known.label;
+  if (a.kind === 'page') return 'صفحة المصحف';
   if (a.kind === 'ayat') return a.n === 1 ? 'آية واحدة' : a.n === 2 ? 'آيتان' : `${a.n} ${a.n <= 10 ? 'آيات' : 'آية'}`;
   return a.n === 1 ? 'سطر واحد' : `${a.n} ${a.n <= 10 ? 'أسطر' : 'سطراً'}`;
 }
@@ -141,6 +150,9 @@ export async function rangeFrom(riwaya, s, a, amount) {
   const free = (x) => x <= n && !(cov?.[x - 1]);
   if (amount.kind === 'ayat') {
     while (a2 - a + 1 < amount.n && free(a2 + 1)) a2++;
+  } else if (amount.kind === 'page') {
+    // the rest of this mushaf page (within the surah), so the page is learnt as one visual unit
+    while (free(a2 + 1) && verses[a2].p === verses[a - 1].p) a2++;
   } else {
     while (free(a2 + 1) && linesOf(verses, a, a2 + 1) <= amount.n + 0.5) a2++;
   }

@@ -378,3 +378,9 @@ html.motion-none *,html.motion-none *::before,html.motion-none *::after{animatio
 .radio-row:has(input:checked){border-color:rgba(232,207,156,.45);background:var(--goldbg)}
 .radio-row input{margin-top:4px;accent-color:var(--gold)}
 @media (max-width:420px){.pair .qr{width:150px;margin-inline:auto}.pair{justify-content:center}}
+/* triple method counters */
+.tri-count{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(127,214,208,.06);border:1px solid rgba(127,214,208,.18)}
+.tri-count b{font-size:1.3rem;font-weight:500}
+.dots.big{gap:8px}
+.dots.big i{width:16px;height:16px}
+.dots i.extra.on{background:var(--gold,#e8cf9c)}

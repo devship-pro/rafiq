@@ -5,6 +5,18 @@ retrieval practice, spaced review, meaning, listening, and progress — for **و
 
 No account, no paid API, no build step, no npm dependencies. All your data stays in your browser (IndexedDB); syncing between your own devices is optional.
 
+## Two ways to memorize
+
+Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). A session already started keeps its method.
+
+- **الطريقة الثلاثية (triple method):** one mushaf page at a time (the passage runs to the end of the page you're on).
+  1. Listen to a reciter N times. Each full pass that plays to the end counts.
+  2. Read the page N times.
+  3. Recite it N times without looking. Each attempt is checked against the text, with mistakes and hesitations counted.
+  
+  N defaults to 3 per stage and you can change it. The previous passage is still reviewed first if that requirement is on.
+- **الجلسة الموجّهة (guided):** the 8-step verse-by-verse session: meaning, vocabulary, gradual hiding, comprehension and reflection.
+
 ## Run it
 
 Requires Node.js 18+ (only to serve the files).

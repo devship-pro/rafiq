@@ -1,6 +1,6 @@
 import { setKV } from '../db.js';
 import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } from '../quran.js';
-import { AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
+import { METHODS, AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
 import { icon, esc, toast, minutes, versesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
 import { syncAvailable } from '../sync.js';
@@ -13,7 +13,7 @@ export async function render(root) {
     riwaya: 'hafs', level: 'new',
     priorJuz: new Set(), priorSurah: new Set(), strength: 'medium',
     startMode: 'amma', order: 'asc', start: { s: 1, a: 1 },
-    minutes: 30, amount: null, customAyat: 7, customLines: 6,
+    minutes: 30, method: 'triple', amount: null, customAyat: 7, customLines: 6,
     newDays: [...DEFAULTS.newDays], reviewDays: [...DEFAULTS.reviewDays],
   };
   const previews = {};
@@ -24,7 +24,7 @@ export async function render(root) {
 
   const recommended = () => recommendAmount(d.minutes, d.level);
   const amountObj = () => {
-    if (!d.amount) return recommended();
+    if (!d.amount) return d.method === 'triple' ? AMOUNTS.find((a) => a.id === 'pg') : recommended();
     if (d.amount === 'ca') return { id: 'ca', kind: 'ayat', n: d.customAyat };
     if (d.amount === 'cl') return { id: 'cl', kind: 'lines', n: d.customLines };
     return AMOUNTS.find((a) => a.id === d.amount);
@@ -75,6 +75,8 @@ export async function render(root) {
       const rec = recommended(); const cur = amountObj();
       return `<h1>كم من الوقت لديك يومياً؟</h1><p class="lead">الوقت يشمل الحفظ الجديد والمراجعة والفهم.</p>
       <div class="chips" role="radiogroup" aria-label="الوقت اليومي">${MINS.map((m) => `<button class="chip" role="radio" aria-checked="${d.minutes === m}" data-min="${m}">${minutes(m)}</button>`).join('')}</div>
+      <h2 class="mt">طريقة الحفظ</h2>
+      <div class="stack mt-s" role="radiogroup" aria-label="طريقة الحفظ">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${d.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
       <h2 class="mt">مقدار الحفظ اليومي</h2>
       <p class="small muted mt-s">نقترح <b class="gold">${rec.label}</b> بناءً على وقتك ومستواك. الاقتراح ليس إلزامياً.</p>
       <div class="chips mt" role="radiogroup" aria-label="مقدار الحفظ">${AMOUNTS.map((a) => `<button class="chip" role="radio" aria-checked="${cur.id === a.id}" data-amount="${a.id}">${a.label}${a.id === rec.id ? '<span class="badge">مقترح</span>' : ''}</button>`).join('')}
@@ -93,7 +95,7 @@ export async function render(root) {
       const startTxt = d.startMode === 'amma' ? 'من سورة الناس صعوداً' : d.startMode === 'mushaf' ? 'من سورة الفاتحة' : `من ${surahName(d.start.s)} الآية ${d.start.a}`;
       return `<h1>خطتك جاهزة</h1><p class="lead">راجعها، ويمكنك تعديل أي شيء لاحقاً دون أن تفقد تقدمك.</p>
       <div class="card stack">
-        ${[['الرواية', RIWAYA[d.riwaya]], ['البداية', startTxt], ['المقدار اليومي', amountLabel(a)], ['الوقت', minutes(d.minutes)], ['أيام الحفظ', d.newDays.length ? d.newDays.map((i) => DAYS[i]).join('، ') : 'لا يوجد'], ['المحفوظ السابق', d.priorJuz.size || d.priorSurah.size ? [d.priorJuz.size ? (d.priorJuz.size === 1 ? 'جزء واحد' : d.priorJuz.size === 2 ? 'جزآن' : d.priorJuz.size + (d.priorJuz.size <= 10 ? ' أجزاء' : ' جزءاً')) : '', d.priorSurah.size ? (d.priorSurah.size === 1 ? 'سورة واحدة' : d.priorSurah.size === 2 ? 'سورتان' : d.priorSurah.size + (d.priorSurah.size <= 10 ? ' سور' : ' سورة')) : ''].filter(Boolean).join(' و') : 'لا شيء بعد']].map(([k, v]) => `<div class="row between gap"><span class="muted">${k}</span><b style="font-weight:500;text-align:left">${esc(v)}</b></div>`).join('')}
+        ${[['الرواية', RIWAYA[d.riwaya]], ['البداية', startTxt], ['طريقة الحفظ', METHODS.find((m) => m.id === d.method).label], ['المقدار اليومي', amountLabel(a)], ['الوقت', minutes(d.minutes)], ['أيام الحفظ', d.newDays.length ? d.newDays.map((i) => DAYS[i]).join('، ') : 'لا يوجد'], ['المحفوظ السابق', d.priorJuz.size || d.priorSurah.size ? [d.priorJuz.size ? (d.priorJuz.size === 1 ? 'جزء واحد' : d.priorJuz.size === 2 ? 'جزآن' : d.priorJuz.size + (d.priorJuz.size <= 10 ? ' أجزاء' : ' جزءاً')) : '', d.priorSurah.size ? (d.priorSurah.size === 1 ? 'سورة واحدة' : d.priorSurah.size === 2 ? 'سورتان' : d.priorSurah.size + (d.priorSurah.size <= 10 ? ' سور' : ' سورة')) : ''].filter(Boolean).join(' و') : 'لا شيء بعد']].map(([k, v]) => `<div class="row between gap"><span class="muted">${k}</span><b style="font-weight:500;text-align:left">${esc(v)}</b></div>`).join('')}
       </div>
       <div class="notice gold mt">${icon('moon')}<span>كل جلسة تمر بخطوات قصيرة: مراجعة السابق، الفهم، الاستماع، الحفظ المتدرج، التسميع، ثم التدبر. لن يُطلب منك أكثر من خطوة واحدة في كل مرة.</span></div>`;
     },
@@ -121,7 +123,7 @@ export async function render(root) {
     btn.disabled = true;
     const a = amountObj();
     const start = d.startMode === 'custom' ? { s: d.start.s, a: Math.min(Math.max(1, d.start.a), count(d.riwaya, d.start.s)) } : d.startMode === 'amma' ? { s: 114, a: 1 } : { s: 1, a: 1 };
-    await saveSettings({ ...settings(), riwaya: d.riwaya, level: d.level, startMode: d.startMode, order: d.startMode === 'custom' ? d.order : d.startMode === 'amma' ? 'desc' : 'asc', start, minutes: d.minutes, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
+    await saveSettings({ ...settings(), riwaya: d.riwaya, level: d.level, startMode: d.startMode, order: d.startMode === 'custom' ? d.order : d.startMode === 'amma' ? 'desc' : 'asc', start, minutes: d.minutes, method: d.method, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
     const ranges = [];
     for (const s of d.priorSurah) ranges.push([s, 1, count(d.riwaya, s)]);
     const jr = juzRanges(d.riwaya);
@@ -151,6 +153,7 @@ export async function render(root) {
     else if (t.dataset.order) d.order = t.dataset.order;
     else if (t.dataset.min) d.minutes = +t.dataset.min;
     else if (t.dataset.amount) d.amount = t.dataset.amount;
+    else if (t.dataset.method) { d.method = t.dataset.method; d.amount = null; }
     else if (t.dataset.day) { const [k, i] = t.dataset.day.split(':'); const n = +i; d[k] = d[k].includes(n) ? d[k].filter((x) => x !== n) : [...d[k], n].sort(); }
     else return;
     const y = scrollY; paint(); scrollTo(0, y);

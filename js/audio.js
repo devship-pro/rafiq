@@ -79,10 +79,10 @@ class Player {
   }
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
   #set(st) { this.state = st; this.subs.forEach((f) => f(this)); }
-  async play({ riwaya, reciter, s, verses, repeatEach = 1, repeatAll = 1, rate = 1, onEnd }) {
+  async play({ riwaya, reciter, s, verses, repeatEach = 1, repeatAll = 1, rate = 1, onEnd, onLoop }) {
     this.stop(true);
     const rec = reciterOf(riwaya, reciter);
-    this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, onEnd };
+    this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, onEnd, onLoop };
     this.items = await filesFor(riwaya, rec, s, verses);
     this.pos = { item: 0, file: 0, each: 1, all: 1 };
     this.token = Symbol('run');
@@ -111,7 +111,7 @@ class Player {
     if (this.pos.each < this.opts.repeatEach) { this.pos.each++; return this.#load(); }
     this.pos.each = 1;
     if (this.pos.item + 1 < this.items.length) { this.pos.item++; return this.#load(); }
-    if (this.pos.all < this.opts.repeatAll) { this.pos.all++; this.pos.item = 0; return this.#load(); }
+    if (this.pos.all < this.opts.repeatAll) { this.opts.onLoop?.(this.pos.all); this.pos.all++; this.pos.item = 0; return this.#load(); }
     this.#finish();
   }
   #finish() { const cb = this.opts?.onEnd; this.stop(); cb?.(); }

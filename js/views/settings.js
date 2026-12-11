@@ -1,7 +1,7 @@
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
-import { settings, saveSettings, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
+import { settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
 import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes , countWord } from '../ui.js';
@@ -18,6 +18,11 @@ export async function render(root, params) {
 
   root.innerHTML = `
   <div class="page-h"><div><h1>الإعدادات</h1><p>تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة.</p></div></div>
+  ${section('method', 'طريقة الحفظ', 'layers', `
+    <div class="stack" role="radiogroup" aria-label="طريقة الحفظ">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
+    ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', 'الاستماع إلى القارئ'], ['read', 'القراءة بالنظر'], ['recite', 'التسميع دون نظر']].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="أكثر">${icon('plus')}</button></div></div>`).join('')}</div>
+      <p class="tiny muted mt-s">عدد المرات في كل مرحلة. المقدار المناسب لهذه الطريقة «صفحة المصحف»، ويمكنك تغييره من خطة الحفظ.</p>` : ''}
+    <p class="tiny muted mt-s">تُطبَّق الطريقة على الجلسة القادمة؛ والجلسة التي بدأتها تكمل بطريقتها.</p>`)}
   ${section('plan', 'خطة الحفظ', 'target', `
     <div class="field"><span>الرواية</span><div class="seg" role="radiogroup" aria-label="الرواية">${['warsh', 'hafs'].map((r) => `<button role="radio" aria-pressed="${st.riwaya === r}" data-riwaya="${r}">${RIWAYA[r]}</button>`).join('')}</div></div>
     <div class="field mt"><span>موضع بداية الحفظ</span><div class="seg" role="radiogroup">${[['amma', 'من جزء عمّ'], ['mushaf', 'من بداية المصحف'], ['custom', 'موضع مخصص']].map(([k, l]) => `<button role="radio" aria-pressed="${st.startMode === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
@@ -41,6 +46,7 @@ export async function render(root, params) {
     <p class="tiny muted mt-s">بالأيام. «٠» تعني مراجعة في يوم الحفظ نفسه. بعد آخر فترة تستمر المراجعة دورياً (حتى ${num(120)} يوماً). تتكيّف الفترات مع تقييمك لكل مقطع.</p>
     <button class="btn sm ghost mt-s" data-resetint>استعادة الافتراضي</button>`, 'استراتيجية تعلم قابلة للتعديل، وليست جدولاً علمياً ثابتاً.')}
   ${section('session', 'متطلبات الجلسة', 'check', `
+    ${st.method === 'triple' ? '<p class="small muted" style="margin-bottom:8px">في الطريقة الثلاثية تُطبَّق منها: مراجعة المحفوظ السابق، والتقييم الذاتي، وعرض التلاوة على معلم؛ ومراحلها الثلاث إلزامية دائماً.</p>' : ''}
     <div class="grid halves">${MANDATORY.map((m) => toggle('mandatory.' + m.k, st.mandatory[m.k], m.label)).join('')}</div>
     <div class="row wrap gap mt">
       <div class="field"><span class="small">قراءات بالنظر لكل آية</span><div class="stepper"><button data-rep="look:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.reps.look)}</output><button data-rep="look:1" aria-label="أكثر">${icon('plus')}</button></div></div>
@@ -93,6 +99,11 @@ export async function render(root, params) {
     }
     if (ds.days) { const [k, i] = ds.days.split(':'); const n = +i; const arr = st[k].includes(n) ? st[k].filter((x) => x !== n) : [...st[k], n].sort(); if (k === 'reviewDays' && !arr.length) return toast('اترك يوماً واحداً على الأقل للمراجعة'); return set({ [k]: arr }); }
     if (ds.motion) return set({ motion: ds.motion });
+    if (ds.method && ds.method !== st.method) {
+      if (ds.method === 'triple' && st.amount.kind !== 'page') { await set({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); toast('صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ'); return; }
+      return set({ method: ds.method });
+    }
+    if (ds.tri) { const [k, d] = ds.tri.split(':'); return set({ triple: { ...st.triple, [k]: Math.max(1, Math.min(10, st.triple[k] + +d)) } }); }
     if (ds.rep) { const [k, d] = ds.rep.split(':'); return set({ reps: { ...st.reps, [k]: Math.max(1, Math.min(20, st.reps[k] + +d)) } }); }
     if (ds.resetint !== undefined) return set({ intervals: [...DEFAULT_INTERVALS] });
     if (ds.addprior !== undefined) return priorSheet();

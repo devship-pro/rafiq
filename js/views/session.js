@@ -18,6 +18,15 @@ const STEPS = [
   { t: 'التدبر والعمل', d: 'دوّن ما تعلمته وكيف ستعمل به.' },
   { t: 'إتمام الحفظ', d: 'تأكد من اكتمال المتطلبات ثم انتقل إلى التالي.' },
 ];
+/** the triple method: one mushaf page — listen, read, then recite from memory, each a set number of times */
+const triSteps = (N) => [
+  STEPS[0],
+  { t: `استمع ${timesWord(N.listen)}`, d: 'استمع إلى قارئ متقن يتلو الصفحة كاملة، وعينك على المصحف.' },
+  { t: `اقرأ ${timesWord(N.read)}`, d: 'اقرأ الصفحة بالنظر بصوت مسموع وبتأنٍّ، كما سمعتها من القارئ.' },
+  { t: `سمّع ${timesWord(N.recite)}`, d: 'سمّع الصفحة من ذاكرتك دون نظر، ثم تحقق منها وسجّل أخطاءك بصدق.' },
+  STEPS[7],
+];
+const freshTri = () => ({ listen: 0, read: 0, attempts: [], peek: [], checking: false, m: 0, h: 0 });
 const PREV_GRADES = [
   { g: 3, label: 'متقن' }, { g: 2, label: 'متردد' }, { g: 1, label: 'كثير الأخطاء' }, { g: 0, label: 'لم أتذكر' },
 ];
@@ -35,8 +44,9 @@ const REFLECT = [
   { k: 'revisit', q: 'هل هناك معنى أحتاج إلى مراجعته في التفسير؟', cat: 'meaning' },
 ];
 
-function freshSession(p, prev) {
+function freshSession(p, prev, method = 'guided') {
   return {
+    method, tri: freshTri(),
     id: uid(), passageId: p.id, riwaya: p.riwaya, s: p.s, a1: p.a1, a2: p.a2, startedAt: new Date().toISOString(), sec: 0, step: 0,
     prev: { passageId: prev?.id || null, grade: null, srsBefore: prev ? prev.srs : null, reinforce: 0, revealed: [], showAll: false },
     meaning: { understood: false, vocabDone: false, topic: '', explain: '' },
@@ -76,7 +86,7 @@ export async function render(root, params) {
     }
     const r = await rangeFrom(st.riwaya, s, a, st.amount);
     const p = createLearningPassage(r, st.riwaya);
-    S = freshSession(p, previousPassage(st.riwaya, p));
+    S = freshSession(p, previousPassage(st.riwaya, p), st.method);
     await setKV('activeSession', S);
     history.replaceState(null, '', '#/session');
   }
@@ -85,16 +95,26 @@ export async function render(root, params) {
     const assign = await todayAssignment();
     if (!assign) { root.innerHTML = `<div class="card empty">${icon('star')}<h2>لا يوجد مقطع جديد</h2><p class="muted mt-s">كل الآيات في خطتك مسجّلة محفوظة. ورد المراجعة ينتظرك.</p><a class="btn teal mt" href="#/review">إلى المراجعة</a></div>`; return; }
     const p = assign.passageId ? state.passages.get(assign.passageId) : createLearningPassage(assign, st.riwaya);
-    S = freshSession(p, previousPassage(st.riwaya, p));
+    S = freshSession(p, previousPassage(st.riwaya, p), st.method);
     await setKV('activeSession', S);
   }
 
+  // a session keeps its method; one not yet started follows the current setting
+  S.method ||= 'guided';
+  S.tri ||= freshTri();
+  if (S.method !== st.method && S.step === 0 && !(S.visited || []).length && S.prev.grade === null) { S.method = st.method; await setKV('activeSession', S); }
   const verses = await loadSurah(S.riwaya, S.s);
   const prevP = S.prev.passageId ? state.passages.get(S.prev.passageId) : null;
   const prevVerses = prevP ? await loadSurah(S.riwaya, prevP.s) : null;
   const tGroups = await tafsirGroups(S.riwaya, S.s, S.a1, S.a2);
   const range = []; for (let a = S.a1; a <= S.a2; a++) range.push(a);
   const n = range.length;
+  const TRI = S.method === 'triple';
+  const N = st.triple;
+  const STEPS_ = TRI ? triSteps(N) : STEPS;
+  const LAST = STEPS_.length - 1;
+  const LISTEN_STEP = TRI ? 1 : 2;
+  const pages = [verses[S.a1 - 1].p, verses[S.a2 - 1].pe ?? verses[S.a2 - 1].p];
   let audioCached = await isPassageCached(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2);
     const save = (now) => { clearTimeout(saveT); if (ended) return; if (now) return setKV('activeSession', S); saveT = setTimeout(() => setKV('activeSession', S), 350); };
   const vstate = (a) => (S.memo.v[a] ||= { look: 0, recall: 0, phase: 'look', shown: false, ok: false });
@@ -107,6 +127,17 @@ export async function render(root, params) {
   // ----- requirement checks -----
   function reqs() {
     const m = st.mandatory;
+    if (TRI) {
+      const at = S.tri.attempts, last = at[at.length - 1];
+      return [
+        { k: 'prevReview', label: 'مراجعة المحفوظ السابق', step: 0, req: m.prevReview, ok: !prevP || S.prev.grade !== null, why: 'سمّع المحفوظ السابق وقيّمه' },
+        { k: 'triListen', label: `الاستماع إلى القارئ ${timesWord(N.listen)}`, step: 1, req: true, ok: S.tri.listen >= N.listen, why: `استمعت ${num(S.tri.listen)} من ${num(N.listen)}` },
+        { k: 'teacher', label: 'عرض التلاوة على معلم', step: 1, req: m.teacher, ok: S.listen.teacher, why: 'اعرض تلاوتك على معلم' },
+        { k: 'triRead', label: `القراءة بالنظر ${timesWord(N.read)}`, step: 2, req: true, ok: S.tri.read >= N.read, why: `قرأت ${num(S.tri.read)} من ${num(N.read)}` },
+        { k: 'triRecite', label: `التسميع دون نظر ${timesWord(N.recite)}`, step: 3, req: true, ok: at.length >= N.recite, why: `سمّعت ${num(at.length)} من ${num(N.recite)}` },
+        { k: 'selfEval', label: 'اجتياز التقييم الذاتي للحفظ', step: 3, req: m.selfEval, ok: !!last && last.g >= 2, why: 'يلزم أن يكون آخر تسميع «متقن» أو «متردد»' },
+      ];
+    }
     const vok = range.every((a) => S.memo.v[a]?.ok);
     const answered = Object.values(S.quiz.answers).filter((x) => (x || '').trim().length >= 5).length;
     const list = [
@@ -125,7 +156,7 @@ export async function render(root, params) {
     return list.map((r) => ({ ...r, ...MANDATORY.find((x) => x.k === r.k), req: m[r.k] }));
   }
   const stepOk = (i) => reqs().filter((r) => r.step === i).every((r) => r.ok || !r.req);
-  const stepDone = (i) => i < 7 && (S.visited || []).includes(i) && stepOk(i);
+  const stepDone = (i) => i < LAST && (S.visited || []).includes(i) && stepOk(i);
 
   // ----- painting -----
   let paintedStep = -1;
@@ -139,16 +170,16 @@ export async function render(root, params) {
       <div class="sess-top">
         <div class="sess-title">
           <button class="icon-btn" data-exit aria-label="حفظ والخروج">${icon('x')}</button>
-          <div class="grow"><b>سورة ${esc(surahName(S.s))}</b> <span class="muted small">${S.a1 === S.a2 ? `الآية ${S.a1}` : `${S.a1}–${S.a2}`} · ${RIWAYA[S.riwaya]}</span></div>
-          <span class="tiny muted" aria-live="off">${num(S.step + 1)}/${num(STEPS.length)}</span>
+          <div class="grow"><b>سورة ${esc(surahName(S.s))}</b> <span class="muted small">${S.a1 === S.a2 ? `الآية ${S.a1}` : `${S.a1}–${S.a2}`}${TRI ? ` · صفحة ${num(pages[0])}${pages[1] !== pages[0] ? '–' + num(pages[1]) : ''}` : ''} · ${RIWAYA[S.riwaya]}</span></div>
+          <span class="tiny muted" aria-live="off">${num(S.step + 1)}/${num(STEPS_.length)}</span>
         </div>
-        <div class="steps" role="tablist" aria-label="خطوات الجلسة">${STEPS.map((x, i) => `<i role="tab" tabindex="-1" aria-selected="${i === S.step}" aria-label="${x.t}" class="${i === S.step ? 'cur' : stepDone(i) ? 'done' : ''}" data-goto="${i}" style="cursor:pointer;height:6px"></i>`).join('')}</div>
+        <div class="steps" role="tablist" aria-label="خطوات الجلسة">${STEPS_.map((x, i) => `<i role="tab" tabindex="-1" aria-selected="${i === S.step}" aria-label="${x.t}" class="${i === S.step ? 'cur' : stepDone(i) ? 'done' : ''}" data-goto="${i}" style="cursor:pointer;height:6px"></i>`).join('')}</div>
       </div>
       <section class="card step-card" aria-labelledby="step-h">
-        <div class="step-head"><span class="n">${num(S.step + 1)}</span><div><h2 id="step-h" tabindex="-1">${STEPS[S.step].t}</h2><p class="small muted">${STEPS[S.step].d}</p></div></div>
-        <div data-body>${BODY[S.step]()}</div>
+        <div class="step-head"><span class="n">${num(S.step + 1)}</span><div><h2 id="step-h" tabindex="-1">${STEPS_[S.step].t}</h2><p class="small muted">${STEPS_[S.step].d}</p></div></div>
+        <div data-body>${(TRI ? TBODY : BODY)[S.step]()}</div>
       </section>
-      ${S.step < 7 ? `<div class="step-nav">
+      ${S.step < LAST ? `<div class="step-nav">
         ${S.step > 0 ? `<button class="btn ghost" data-step="-1">${icon('chevR')} السابق</button>` : '<span></span>'}
         <button class="btn ${stepOk(S.step) ? 'primary' : ''}" data-step="1">التالي ${icon('chevL')}</button>
       </div>` : ''}`;
@@ -312,6 +343,85 @@ export async function render(root, params) {
     },
   ];
 
+  // ----- triple method -----
+  const pageText = () => `<div class="mushaf mt"><p class="q">${range.map((a) => verseHTML(verses[a - 1].t, a, { attrs: `data-pv="${a}"` })).join(' ')}</p></div>`;
+  const counter = (done, total) => `<div class="tri-count" aria-label="${num(Math.min(done, total))} من ${num(total)}"><div class="dots big" aria-hidden="true">${Array.from({ length: Math.max(total, done) }, (_, i) => `<i class="${i < done ? 'on' : ''}${i >= total ? ' extra' : ''}"></i>`).join('')}</div><b>${num(done)} <span class="muted small">/ ${num(total)}</span></b></div>`;
+  const TGRADES = [{ g: 3, label: 'متقن' }, { g: 2, label: 'متردد' }, { g: 1, label: 'كثير الأخطاء' }, { g: 0, label: 'لم أتذكر' }];
+  const TBODY = [
+    BODY[0],
+    // listen
+    () => {
+      const recs = RECITERS[S.riwaya];
+      const rec = reciterOf(S.riwaya, st.reciter[S.riwaya]);
+      const done = S.tri.listen >= N.listen;
+      const left = Math.max(1, N.listen - S.tri.listen);
+      return `${counter(S.tri.listen, N.listen)}
+        <div class="player mt">
+          <button class="play-btn" data-playall aria-label="تشغيل الصفحة">${icon('play')}</button>
+          <div class="grow" style="min-width:180px"><label class="field"><span class="tiny">القارئ</span><select data-reciter>${recs.map((r) => `<option value="${r.id}" ${r.id === rec.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label></div>
+        </div>
+        ${rec.note ? `<p class="tiny muted mt-s">${esc(rec.note)}</p>` : ''}
+        <div class="row wrap gap mt"><div class="field"><span class="tiny muted">السرعة</span><div class="seg" role="group" aria-label="سرعة التشغيل">${[0.75, 1, 1.25].map((r) => `<button aria-pressed="${S.listen.rate === r}" data-rate="${r}">${r === 1 ? 'عادية' : r < 1 ? 'أبطأ' : 'أسرع'}</button>`).join('')}</div></div></div>
+        <p class="tiny muted mt-s">${done ? 'أتممت الاستماع المطلوب، ولك أن تستزيد.' : `زر التشغيل يتلو الصفحة ${left === 1 ? 'مرة واحدة' : timesWord(left) + ' متتالية'}، وتُحسب كل مرة تكتمل.`}</p>
+        <p class="tiny muted" data-pstate aria-live="polite"></p>
+        ${pageText()}
+        <div class="row wrap gap-s mt">
+          <button class="btn sm ghost" data-triplus="listen">${icon('plus')} استمعت مرة من مصدر آخر</button>
+          ${S.tri.listen ? `<button class="btn sm ghost" data-triminus="listen">${icon('minus')} أنقص واحدة</button>` : ''}
+          <button class="btn sm ghost" data-dl ${audioCached ? 'disabled' : ''}>${icon('download')} ${audioCached ? 'الصوت محفوظ للاستماع دون اتصال' : 'احفظ الصوت للاستماع دون اتصال'}</button>
+        </div>
+        <div class="mt">${check('listen.teacher', S.listen.teacher, 'عرضت تلاوتي على معلم متقن', st.mandatory.teacher ? 'مطلوب في إعداداتك' : 'اختياري، ويُسجّل في سجلّك')}</div>
+        <div class="notice mt">${icon('info')}<span class="small">الاستماع يعين على ضبط التلاوة، لكنه لا يضمن صحة النطق والتجويد. يُستحسن عرض تلاوتك على معلم متقن.</span></div>`;
+    },
+    // read
+    () => {
+      const done = S.tri.read >= N.read;
+      return `${counter(S.tri.read, N.read)}
+        <p class="small muted mt">اقرأ الصفحة من أولها إلى آخرها بالنظر، بصوت مسموع، وتمهّل في المواضع التي سمعتها من القارئ. بعد كل قراءة كاملة اضغط الزر.</p>
+        ${pageText()}
+        <div class="row wrap gap mt">
+          <button class="btn ${done ? 'ghost' : 'primary'}" data-triplus="read">${icon('repeat')} أتممت قراءة الصفحة</button>
+          ${S.tri.read ? `<button class="btn sm ghost" data-triminus="read">${icon('minus')} أنقص واحدة</button>` : ''}
+        </div>
+        ${done ? `<p class="teal mt">${icon('check')} قرأتها ${timesWord(S.tri.read)}. انتقل إلى التسميع.</p>` : ''}`;
+    },
+    // recite
+    () => {
+      const t = S.tri, at = t.attempts, k = at.length + 1;
+      const enough = at.length >= N.recite;
+      const last = at[at.length - 1];
+      let body;
+      if (!t.checking) {
+        body = `${counter(at.length, N.recite)}
+          <p class="kicker mt">${enough ? 'تسميع إضافي' : `المحاولة ${num(k)} من ${num(N.recite)}`}</p>
+          <p class="small muted mt-s">سمّع الصفحة من أولها دون نظر. إن توقفت فاكشف الآية التي تحتاجها فقط، وتُسجَّل على هذه المحاولة.</p>
+          <div class="stack mt">${range.map((a) => t.peek.includes(a)
+            ? `<div class="verse-card"><p class="q sm">${verseHTML(verses[a - 1].t, a)}</p></div>`
+            : `<button class="verse-card row between" style="width:100%;cursor:pointer;color:inherit;padding:10px 16px" data-tripeek="${a}"><span class="muted small">الآية ${num(a)} مخفية</span><span class="small teal row gap-s">${icon('eye')} اكشفها</span></button>`).join('')}</div>
+          <button class="btn primary mt" data-tricheck>${icon('eye')} انتهيت — تحقق من تسميعي</button>`;
+      } else {
+        body = `<p class="kicker">تحقق من المحاولة ${num(k)}</p>
+          <p class="small muted mt-s">قارن ما سمّعته بالنص، وعُدّ أخطاءك وترددك بصدق.</p>
+          ${pageText()}
+          <div class="card tight mt" style="background:rgba(10,12,32,.4)"><div class="row wrap gap" style="justify-content:space-around">
+            <div class="field center"><span class="tiny muted">الأخطاء</span><div class="stepper"><button data-tricnt="m:-1" aria-label="أنقص الأخطاء">${icon('minus')}</button><output>${num(t.m)}</output><button data-tricnt="m:1" aria-label="زد الأخطاء">${icon('plus')}</button></div></div>
+            <div class="field center"><span class="tiny muted">التردد</span><div class="stepper"><button data-tricnt="h:-1" aria-label="أنقص التردد">${icon('minus')}</button><output>${num(t.h)}</output><button data-tricnt="h:1" aria-label="زد التردد">${icon('plus')}</button></div></div>
+            <div class="field center"><span class="tiny muted">آيات كشفتها</span><output style="font-size:1.3rem">${num(t.peek.length)}</output></div>
+          </div></div>
+          <h3 class="mt">كيف كان تسميعك؟</h3><div class="mt-s">${gradeBtns('trig', null, TGRADES)}</div>
+          <button class="link small mt" data-triback>ارجع إلى التسميع دون تسجيل</button>`;
+      }
+      const hist = at.length ? `<h3 class="mt">محاولاتك</h3><div class="list mt-s">${at.map((x, i) => `<div class="req ${x.g >= 2 ? 'ok' : 'no'}">${icon(x.g >= 2 ? 'check' : 'info')}<span class="grow">المحاولة ${num(i + 1)}: ${TGRADES.find((g) => g.g === x.g).label}<span class="tiny muted"> · ${num(x.m)} أخطاء · ${num(x.h)} تردد${x.peek ? ' · كشفت ' + versesWord(x.peek) : ''}</span></span></div>`).join('')}</div>` : '';
+      const weak = !t.checking && last && last.g <= 1;
+      return body
+        + (weak ? `<div class="notice warn mt">${icon('info')}<div class="small">تعثّرت في آخر تسميع، وهذا طبيعي. اقرأ الصفحة بالنظر مرة أو مرتين ثم أعد التسميع.<div class="mt-s"><button class="btn sm teal" data-goto="2">ارجع إلى القراءة</button></div></div></div>` : '')
+        + (enough && !weak && !t.checking ? `<p class="teal mt">${icon('check')} سمّعتها ${timesWord(at.length)}. انتقل إلى الخطوة الأخيرة.</p>` : '')
+        + hist
+        + `<p class="tiny muted mt">لا يتحقق التطبيق من تلاوتك صوتياً لأن التعرف الآلي على التلاوة غير موثوق بما يكفي؛ التقييم ذاتي، والأفضل التسميع على شخص آخر.</p>`;
+    },
+    BODY[7],
+  ];
+
   // ----- vocab -----
   function vocabNotes() {
     return [...state.notes.values()].filter((x) => x.cat === 'vocab' && x.riwaya === S.riwaya && x.s === S.s && x.a1 >= S.a1 && x.a1 <= S.a2).sort((a, b) => a.a1 - b.a1);
@@ -347,9 +457,15 @@ export async function render(root, params) {
 
   // ----- audio -----
   function playVerses(vs, full) {
+    if (TRI && full) {
+      // each completed pass over the page counts as one listening
+      const passed = () => { S.tri.listen++; S.listen.listened = true; save(true); toast(`اكتمل الاستماع ${num(S.tri.listen)} من ${num(N.listen)}`); repaint(); };
+      return player.play({ riwaya: S.riwaya, reciter: st.reciter[S.riwaya], s: S.s, verses: vs, repeatEach: 1, repeatAll: Math.max(1, N.listen - S.tri.listen), rate: S.listen.rate, onLoop: passed, onEnd: passed });
+    }
+    const ls = !TRI && S.step === LISTEN_STEP;
     player.play({
       riwaya: S.riwaya, reciter: st.reciter[S.riwaya], s: S.s, verses: vs,
-      repeatEach: S.step === 2 ? S.listen.repeatEach : 3, repeatAll: S.step === 2 && full ? S.listen.repeatAll : 1, rate: S.listen.rate,
+      repeatEach: ls ? S.listen.repeatEach : 3, repeatAll: ls && full ? S.listen.repeatAll : 1, rate: S.listen.rate,
       onEnd: () => { if (full && !S.listen.listened) { S.listen.listened = true; S.listen.fullPlays++; save(true); toast('استمعت للمقطع كاملاً'); repaint(); } },
     });
   }
@@ -374,7 +490,7 @@ export async function render(root, params) {
     const qa = QUESTIONS.map((q, i) => (S.quiz.answers[i] || '').trim() ? `${q}\n${S.quiz.answers[i].trim()}` : '').filter(Boolean);
     if (qa.length) await put('notes', { id: uid(), ...noteAt, cat: 'meaning', text: qa.join('\n\n') });
     if (S.test.forgotten.length || S.test.mistakes) await put('notes', { id: uid(), ...noteAt, cat: 'recitation', text: `تسميع يوم الحفظ: ${S.test.mistakes} أخطاء، ${S.test.hesitations} تردد${S.test.forgotten.length ? '، آيات منسية: ' + S.test.forgotten.join('، ') : ''}.` });
-    await put('sessions', { id: S.id, passageId: S.passageId, riwaya: S.riwaya, s: S.s, a1: S.a1, a2: S.a2, startedAt: S.startedAt, completedAt: now, sec: S.sec, grade: S.test.grade, mistakes: S.test.mistakes, hesitations: S.test.hesitations, teacher: S.listen.teacher, prevGrade: S.prev.grade });
+    await put('sessions', { id: S.id, method: S.method, passageId: S.passageId, riwaya: S.riwaya, s: S.s, a1: S.a1, a2: S.a2, startedAt: S.startedAt, completedAt: now, sec: S.sec, grade: S.test.grade, mistakes: S.test.mistakes, hesitations: S.test.hesitations, teacher: S.listen.teacher, prevGrade: S.prev.grade });
     await logDay({ newAyat: n, sessions: 1 });
     ended = true; clearTimeout(saveT); clearInterval(timer);
     await delKV('activeSession');
@@ -415,7 +531,24 @@ export async function render(root, params) {
     const ds = b.dataset;
     if (ds.exit !== undefined) { save(true); go('#/home'); return; }
     if (ds.goto !== undefined) { S.step = +ds.goto; save(); paint(); return; }
-    if (ds.step) { S.step = Math.max(0, Math.min(7, S.step + +ds.step)); save(); paint(); return; }
+    if (ds.step) { S.step = Math.max(0, Math.min(LAST, S.step + +ds.step)); save(); paint(); return; }
+    // triple method
+    if (ds.triplus) { const k = ds.triplus; S.tri[k]++; if (k === 'listen') S.listen.listened = true; save(true); const total = N[k]; if (S.tri[k] === total) toast(k === 'read' ? `أتممت القراءة ${timesWord(total)}` : `أتممت الاستماع ${timesWord(total)}`, 'gold'); return repaint(); }
+    if (ds.triminus) { S.tri[ds.triminus] = Math.max(0, S.tri[ds.triminus] - 1); save(); return repaint(); }
+    if (ds.tripeek) { S.tri.peek.push(+ds.tripeek); save(); return repaint(); }
+    if (ds.tricheck !== undefined) { S.tri.checking = true; save(); return paint(); }
+    if (ds.triback !== undefined) { S.tri.checking = false; save(); return paint(); }
+    if (ds.tricnt) { const [k, d] = ds.tricnt.split(':'); S.tri[k] = Math.max(0, S.tri[k] + +d); save(); return repaint(); }
+    if (ds.trig !== undefined) {
+      const t = S.tri, g = +ds.trig;
+      t.attempts.push({ g, m: t.m, h: t.h, peek: t.peek.length, at: new Date().toISOString() });
+      S.test.grade = g; S.test.mistakes += t.m; S.test.hesitations += t.h;
+      S.test.forgotten = [...new Set([...S.test.forgotten, ...t.peek])].sort((x, y) => x - y);
+      Object.assign(t, { peek: [], checking: false, m: 0, h: 0 });
+      save(true);
+      toast(g >= 2 ? (t.attempts.length >= N.recite ? 'أحسنت، أتممت التسميع' : 'أحسنت، سُجّلت المحاولة') : 'سُجّلت المحاولة', g >= 2 ? 'gold' : undefined);
+      return paint();
+    }
     // step 1
     if (ds.prevall !== undefined) { S.prev.showAll = !S.prev.showAll; save(); return repaint(); }
     if (ds.reveal) { S.prev.revealed.push(+ds.reveal); save(); return repaint(); }
@@ -428,7 +561,7 @@ export async function render(root, params) {
       return;
     }
     // step 2 vocab
-    if (b.classList.contains('qw') && S.step === 1) { const [a, i] = b.dataset.w.split(':').map(Number); openVocab(a, words(verses[a - 1].t)[i]); return; }
+    if (!TRI && b.classList.contains('qw') && S.step === 1) { const [a, i] = b.dataset.w.split(':').map(Number); openVocab(a, words(verses[a - 1].t)[i]); return; }
     if (ds.editvocab) { const c = state.notes.get(ds.editvocab); openVocab(c.a1, c.word, c); return; }
     // step 3 audio
     if (ds.playall !== undefined) { if (player.state === 'playing' || player.state === 'loading') player.pause(); else if (player.state === 'paused') player.resume(); else playVerses(range, true); return; }
@@ -442,7 +575,7 @@ export async function render(root, params) {
       return repaint();
     }
     // step 4 memorisation
-    if (b.classList.contains('qw') && b.classList.contains('hid')) { const [a, i] = b.dataset.w.split(':').map(Number); if (S.step === 3) { peek.add(i); b.classList.remove('hid'); } else if (S.step === 5) { S.test.clozeRevealed.push(`${a}:${i}`); save(); repaint(); } return; }
+    if (!TRI && b.classList.contains('qw') && b.classList.contains('hid')) { const [a, i] = b.dataset.w.split(':').map(Number); if (S.step === 3) { peek.add(i); b.classList.remove('hid'); } else if (S.step === 5) { S.test.clozeRevealed.push(`${a}:${i}`); save(); repaint(); } return; }
     if (ds.goverse) { S.memo.cur = +ds.goverse; peek.clear(); save(); return repaint(); }
     if (ds.look !== undefined) { const v = vstate(S.memo.cur); v.look++; save(); return repaint(); }
     if (ds.hidelevel) { S.memo.hide = +ds.hidelevel; peek.clear(); save(); return repaint(); }
