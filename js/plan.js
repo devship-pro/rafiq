@@ -24,6 +24,14 @@ export const LEVELS = [
   { id: 'good', label: 'متقدم', desc: 'أحفظ أجزاء عدة وأعرف طريقة الحفظ', mpl: 3 },
   { id: 'hafiz', label: 'مراجع', desc: 'أحفظ كثيراً وأريد التثبيت والإكمال', mpl: 2.5 },
 ];
+/** ready-made orders. 'naba' is stored as a custom start, so older app versions on other devices follow it too */
+export const STARTS = [
+  { id: 'naba', label: 'جزء عمّ من سورة النبأ', desc: 'النبأ ثم النازعات حتى الناس، وبعدها من الفاتحة', startMode: 'custom', order: 'asc', start: { s: 78, a: 1 } },
+  { id: 'amma', label: 'جزء عمّ من سورة الناس', desc: 'الناس ثم الفلق صعوداً، من القصار إلى الطوال', startMode: 'amma', order: 'desc', start: { s: 114, a: 1 } },
+  { id: 'mushaf', label: 'من بداية المصحف', desc: 'الفاتحة ثم البقرة على ترتيب المصحف', startMode: 'mushaf', order: 'asc', start: { s: 1, a: 1 } },
+];
+export const startId = (st) => (st.startMode !== 'custom' ? st.startMode : st.start.s === 78 && st.start.a === 1 && st.order === 'asc' ? 'naba' : 'custom');
+export const startPatch = (id) => { const { startMode, order, start } = STARTS.find((x) => x.id === id); return { startMode, order, start: { ...start } }; };
 export const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 export const MANDATORY = [
   { k: 'prevReview', label: 'مراجعة المحفوظ السابق', step: 0 },

@@ -1,7 +1,7 @@
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
-import { settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
+import { STARTS, startId, startPatch, settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
 import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, countWord, timesWord } from '../ui.js';
@@ -26,7 +26,7 @@ export async function render(root, params) {
     <p class="tiny muted mt-s">تُطبَّق الطريقة على الجلسة القادمة؛ والجلسة التي بدأتها تكمل بطريقتها.</p>`)}
   ${section('plan', 'خطة الحفظ', 'target', `
     <div class="field"><span>الرواية</span><div class="seg" role="radiogroup" aria-label="الرواية">${['warsh', 'hafs'].map((r) => `<button role="radio" aria-pressed="${st.riwaya === r}" data-riwaya="${r}">${RIWAYA[r]}</button>`).join('')}</div></div>
-    <div class="field mt"><span>موضع بداية الحفظ</span><div class="seg" role="radiogroup">${[['amma', 'من جزء عمّ'], ['mushaf', 'من بداية المصحف'], ['custom', 'موضع مخصص']].map(([k, l]) => `<button role="radio" aria-pressed="${st.startMode === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field mt"><span>موضع بداية الحفظ</span><div class="seg" role="radiogroup">${[...STARTS.map((x) => [x.id, x.label]), ['custom', 'موضع مخصص']].map(([k, l]) => `<button role="radio" aria-pressed="${startId(st) === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
     ${st.startMode === 'custom' ? `<div class="grid three mt-s" style="grid-template-columns:2fr 1fr 1.4fr">
       <label class="field"><span class="tiny">السورة</span><select data-set="start.s">${meta.surahs.map((s) => `<option value="${s.n}" ${s.n === st.start.s ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
       <label class="field"><span class="tiny">الآية</span><input type="number" min="1" max="${count(st.riwaya, st.start.s)}" value="${st.start.a}" data-set="start.a"></label>
@@ -92,7 +92,8 @@ export async function render(root, params) {
     const ds = b.dataset;
     if (await syncClick(b, async () => { const y = scrollY; await render(root, []); scrollTo(0, y); })) return;
     if (ds.riwaya && ds.riwaya !== st.riwaya) return switchRiwaya(ds.riwaya);
-    if (ds.startmode) return set({ startMode: ds.startmode, order: ds.startmode === 'amma' ? 'desc' : ds.startmode === 'mushaf' ? 'asc' : st.order, start: ds.startmode === 'custom' ? st.start : st.start });
+    if (ds.startmode === 'custom') { if (st.startMode !== 'custom') await set({ startMode: 'custom' }); root.querySelector('[data-set="start.s"]')?.focus(); return; }
+    if (ds.startmode) return set(startPatch(ds.startmode));
     if (ds.amount) {
       if (ds.amount === 'ca') return set({ amount: { id: 'ca', kind: 'ayat', n: st.amount.kind === 'ayat' ? st.amount.n : 7 } });
       if (ds.amount === 'cl') return set({ amount: { id: 'cl', kind: 'lines', n: st.amount.kind === 'lines' ? st.amount.n : 6 } });

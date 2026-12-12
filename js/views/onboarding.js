@@ -1,6 +1,6 @@
 import { setKV } from '../db.js';
 import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } from '../quran.js';
-import { METHODS, AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
+import { STARTS, startPatch, METHODS, AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
 import { icon, esc, toast, minutes, versesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
 import { syncAvailable } from '../sync.js';
@@ -64,7 +64,7 @@ export async function render(root) {
       ${(d.priorJuz.size || d.priorSurah.size) ? `<div class="label mt">كيف حال هذا المحفوظ؟</div><div class="chips mt-s" role="radiogroup" aria-label="قوة المحفوظ">${[['strong', 'متين'], ['medium', 'متوسط'], ['weak', 'يحتاج مراجعة']].map(([k, l]) => `<button class="chip" role="radio" aria-checked="${d.strength === k}" data-strength="${k}">${l}</button>`).join('')}</div>` : ''}`,
     () => `<h1>من أين تبدأ الحفظ الجديد؟</h1><p class="lead">يتخطى التطبيق تلقائياً ما سجّلته محفوظاً.</p>
       <div class="stack" role="radiogroup" aria-label="موضع البداية">
-        ${[['amma', 'من جزء عمّ', 'من سورة الناس صعوداً سورةً سورة'], ['mushaf', 'من بداية المصحف', 'من الفاتحة فالبقرة على ترتيب المصحف'], ['custom', 'من موضع أختاره', 'سورة وآية محددتان']].map(([k, t, s]) => `<button class="choice" role="radio" aria-checked="${d.startMode === k}" data-start="${k}"><span class="dot"></span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}
+        ${[...STARTS.map((x) => [x.id, x.label, x.desc]), ['custom', 'من موضع أختاره', 'سورة وآية محددتان']].map(([k, t, s]) => `<button class="choice" role="radio" aria-checked="${d.startMode === k}" data-start="${k}"><span class="dot"></span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}
       </div>
       ${d.startMode === 'custom' ? `<div class="card mt grid halves">
         <label class="field"><span>السورة</span><select data-cs>${meta.surahs.map((s) => `<option value="${s.n}" ${s.n === d.start.s ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
@@ -92,7 +92,7 @@ export async function render(root) {
       ${d.newDays.length === 0 ? '<div class="notice warn mt">' + icon('info') + '<span>لم تختر أي يوم للحفظ الجديد؛ ستكون خطتك مراجعة فقط.</span></div>' : ''}`,
     () => {
       const a = amountObj();
-      const startTxt = d.startMode === 'amma' ? 'من سورة الناس صعوداً' : d.startMode === 'mushaf' ? 'من سورة الفاتحة' : `من ${surahName(d.start.s)} الآية ${d.start.a}`;
+      const startTxt = d.startMode !== 'custom' ? STARTS.find((x) => x.id === d.startMode).label : `من ${surahName(d.start.s)} الآية ${d.start.a}`;
       return `<h1>خطتك جاهزة</h1><p class="lead">راجعها، ويمكنك تعديل أي شيء لاحقاً دون أن تفقد تقدمك.</p>
       <div class="card stack">
         ${[['الرواية', RIWAYA[d.riwaya]], ['البداية', startTxt], ['طريقة الحفظ', METHODS.find((m) => m.id === d.method).label], ['المقدار اليومي', amountLabel(a)], ['الوقت', minutes(d.minutes)], ['أيام الحفظ', d.newDays.length ? d.newDays.map((i) => DAYS[i]).join('، ') : 'لا يوجد'], ['المحفوظ السابق', d.priorJuz.size || d.priorSurah.size ? [d.priorJuz.size ? (d.priorJuz.size === 1 ? 'جزء واحد' : d.priorJuz.size === 2 ? 'جزآن' : d.priorJuz.size + (d.priorJuz.size <= 10 ? ' أجزاء' : ' جزءاً')) : '', d.priorSurah.size ? (d.priorSurah.size === 1 ? 'سورة واحدة' : d.priorSurah.size === 2 ? 'سورتان' : d.priorSurah.size + (d.priorSurah.size <= 10 ? ' سور' : ' سورة')) : ''].filter(Boolean).join(' و') : 'لا شيء بعد']].map(([k, v]) => `<div class="row between gap"><span class="muted">${k}</span><b style="font-weight:500;text-align:left">${esc(v)}</b></div>`).join('')}
@@ -122,8 +122,8 @@ export async function render(root) {
     const btn = root.querySelector('[data-next]');
     btn.disabled = true;
     const a = amountObj();
-    const start = d.startMode === 'custom' ? { s: d.start.s, a: Math.min(Math.max(1, d.start.a), count(d.riwaya, d.start.s)) } : d.startMode === 'amma' ? { s: 114, a: 1 } : { s: 1, a: 1 };
-    await saveSettings({ ...settings(), riwaya: d.riwaya, level: d.level, startMode: d.startMode, order: d.startMode === 'custom' ? d.order : d.startMode === 'amma' ? 'desc' : 'asc', start, minutes: d.minutes, method: d.method, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
+    const begin = d.startMode === 'custom' ? { startMode: 'custom', order: d.order, start: { s: d.start.s, a: Math.min(Math.max(1, d.start.a), count(d.riwaya, d.start.s)) } } : startPatch(d.startMode);
+    await saveSettings({ ...settings(), riwaya: d.riwaya, level: d.level, ...begin, minutes: d.minutes, method: d.method, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
     const ranges = [];
     for (const s of d.priorSurah) ranges.push([s, 1, count(d.riwaya, s)]);
     const jr = juzRanges(d.riwaya);
