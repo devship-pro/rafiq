@@ -1,10 +1,12 @@
 // Personal notebook (دفتر التدبر): private notes, clearly separate from authoritative tafsir.
 import { state, put, del, uid } from '../db.js';
-import { getMeta, surahName, count, fold } from '../quran.js';
+import { openWorkshop } from '../workshop.js';
+import { loadSurah, getMeta, surahName, count, fold } from '../quran.js';
 import { settings } from '../plan.js';
 import { icon, esc, num, toast, sheet, confirmSheet, dateLabel , countWord } from '../ui.js';
 
 export const CATS = [
+  { k: 'similar', label: 'دفتر المتشابهات' },
   { k: 'meaning', label: 'معاني الآيات' },
   { k: 'vocab', label: 'الكلمات الصعبة' },
   { k: 'benefit', label: 'الفوائد والهدايات' },
@@ -19,14 +21,16 @@ export async function render(root) {
   const st = settings();
   const meta = getMeta();
 
+  const paired = n => n.cat === 'similar' && Number.isInteger(n.pair?.s) && n.pair.s>=1 && n.pair.s<=114 &&
+    Number.isInteger(n.pair.a) && n.pair.a>=1 && n.pair.a<=count(st.riwaya,n.pair.s);
   function filtered() {
     const q = fold(F.q);
     return [...state.notes.values()].filter((n) => n.riwaya === st.riwaya || !n.riwaya)
       .filter((n) => !F.cat || n.cat === F.cat)
-      .filter((n) => !F.s || n.s === +F.s)
+      .filter((n) => !F.s || n.s === +F.s || (paired(n) && n.pair.s === +F.s))
       .filter((n) => !F.from || n.createdAt.slice(0, 10) >= F.from)
       .filter((n) => !F.to || n.createdAt.slice(0, 10) <= F.to)
-      .filter((n) => !q || fold(n.text + ' ' + (n.word || '') + ' ' + surahName(n.s)).includes(q))
+      .filter((n) => !q || fold(n.text + ' ' + (n.word || '') + ' ' + surahName(n.s) + (paired(n) ? ' '+surahName(n.pair.s) : '')).includes(q))
       .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
   }
   function listHTML() {
@@ -37,6 +41,7 @@ export async function render(root) {
       <article class="card tight">
         <div class="row between gap"><div class="row wrap gap-s"><span class="pill teal">${CATS.find((c) => c.k === n.cat)?.label || 'ملاحظة'}</span><a class="small" href="#/mushaf/${n.s}/${n.a1}">${esc(surahName(n.s))} ${n.a1 === n.a2 ? num(n.a1) : num(n.a1) + '–' + num(n.a2)}</a></div>
           <div class="row"><button class="icon-btn" data-edit="${n.id}" aria-label="تعديل">${icon('pen')}</button><button class="icon-btn" data-del="${n.id}" aria-label="حذف">${icon('trash')}</button></div></div>
+        ${paired(n) ? `<button class="btn sm teal mt-s" data-compare="${esc(n.id)}">${icon('layers')} قارِن مع ${esc(surahName(n.pair.s))} · ${num(n.pair.a)}</button>` : ''}
         <div class="personal mt-s">${n.word ? `<p class="q" style="font-size:1.25rem;line-height:1.8">${esc(n.word)}</p>` : ''}<p style="white-space:pre-wrap">${esc(n.text)}</p></div>
         <p class="tiny muted mt-s">${dateLabel(n.createdAt.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </article>`).join('')}</div>`;
@@ -59,6 +64,14 @@ export async function render(root) {
   root.oninput = (e) => { const k = e.target.dataset.f; if (k) { F[k] = e.target.value; refresh(); } };
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.compare) {
+      const n = state.notes.get(b.dataset.compare);
+      if (!n || !paired(n)) return refresh();
+      try {
+        const vs = await loadSurah(st.riwaya,n.s);
+        return openWorkshop(n,vs,{ pair:n.pair, onSaved:refresh });
+      } catch { return toast('تعذّر فتح السورة. تحقّق من الاتصال.'); }
+    }
     if (b.dataset.new !== undefined) editSheet(null);
     if (b.dataset.edit) editSheet(state.notes.get(b.dataset.edit));
     if (b.dataset.del && await confirmSheet('حذف الملاحظة؟', 'لا يمكن التراجع عن الحذف.', 'حذف', true)) { await del('notes', b.dataset.del); toast('حُذفت'); refresh(); }
@@ -67,7 +80,7 @@ export async function render(root) {
   function editSheet(n) {
     const cur = n || { cat: 'reflection', s: 1, a1: 1, a2: 1, text: '' };
     sheet(`<h2 class="sheet-title">${n ? 'تعديل ملاحظة' : 'ملاحظة جديدة'}</h2>
-      <label class="field"><span>النوع</span><select data-c>${CATS.map((c) => `<option value="${c.k}" ${cur.cat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></label>
+      <label class="field"><span>النوع</span><select data-c>${CATS.filter(c=>c.k!=='similar' || cur.cat==='similar').map((c) => `<option value="${c.k}" ${cur.cat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></label>
       <div class="grid three mt-s" style="grid-template-columns:2fr 1fr 1fr">
         <label class="field"><span>السورة</span><select data-s>${meta.surahs.map((s) => `<option value="${s.n}" ${cur.s === s.n ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
         <label class="field"><span>من آية</span><input type="number" min="1" value="${cur.a1}" data-a1></label>

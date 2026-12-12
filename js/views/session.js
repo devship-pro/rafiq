@@ -1,4 +1,5 @@
 // Guided memorisation session: one focused step at a time, auto-saved, resumable.
+import { openWorkshop, workshopButton } from '../workshop.js';
 import { mapButton, openMap } from '../memory-map.js';
 import { state, setKV, delKV, put, del, uid, onChange } from '../db.js';
 import { surahName, loadSurah, count, words, RIWAYA, surahOrder } from '../quran.js';
@@ -200,7 +201,7 @@ export async function render(root, params) {
       </div>
       <section class="card step-card" aria-labelledby="step-h">
         <div class="step-head"><span class="n">${num(S.step + 1)}</span><div><h2 id="step-h" tabindex="-1">${STEPS_[S.step].t}</h2><p class="small muted">${STEPS_[S.step].d}</p></div></div>
-        ${S.step === LAST ? '' : mapButton(previous() || S, previous() ? prevVerses : verses, mapBlind())}
+        ${S.step === LAST ? '' : `<div class="study-tools mb">${mapButton(previous() || S, previous() ? prevVerses : verses, mapBlind())}${mapBlind()?'':workshopButton()}</div>`}
         <div data-body>${(TRI ? TBODY : BODY)[S.step]()}</div>
       </section>
       ${S.step < LAST ? `<div class="step-nav">
@@ -573,6 +574,11 @@ export async function render(root, params) {
     const b = e.target.closest('button, [data-goto], .qw');
     if (!b) return;
     const ds = b.dataset;
+    if ('workshop' in ds) {
+      const focus = !TRI && S.step === 3 ? S.memo.cur : S.step === LISTEN_STEP ? player.cur?.a : S.a1;
+      player.pause();
+      return openWorkshop(S, verses, { focus });
+    }
     if ('map' in ds) {
       const p = previous() || S;
       const focus = !TRI && S.step === 3 ? S.memo.cur : S.step === LISTEN_STEP ? player.cur?.a : p.a1;

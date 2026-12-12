@@ -31,6 +31,17 @@ The Arabic titles and symbolic drawings are editorial memory aids. They describe
 
 To check ranges, artwork references and coverage across both readings, run `node tools/check-maps.mjs` with Node.js 22.7+.
 
+## عدسة الحفظ — optional practice
+
+Launch from the daily assignment, study steps or a Mushaf page. Tap an ayah in the reader to start there. These exercises do not mark verses as memorized, count as a graded attempt or unlock a page.
+
+- **التركيز** isolates an ayah, marks the first and last words, and hides the text after a five-second look. Long ayat have optional visual windows. These are study segments only. Follow the printed recitation marks.
+- **المتشابهات** suggests up to three passages with shared word sequences, all from the selected riwaya. Choose any other ayah manually, hide or reveal differences, and save a personal cue in **الدفتر ← دفتر المتشابهات**. These are automatic matching suggestions, with no claim of completeness or scholarly classification. A comparison needs both surahs available on the device or a connection.
+- **الجسر** practices the last ayah with the next one, with ten optional repetitions and a short preview. At a surah boundary the final two ayat stay together. The counter stays in the current browser tab, separate from synced progress.
+- **التسميع** hides the passage for unaided recitation and reveals it for self-checking.
+
+The exercise sequence adapts the [four-part routine presented by ورتلناه ترتيلا](https://www.youtube.com/watch?v=Km-mkwwxS7o&t=1189s). To rebuild the reference lists from the local Quran files, run `node tools/build-pairs.mjs`, then `node tools/check-practice.mjs` (Node.js 22.7+).
+
 ## Run it
 
 Requires Node.js 18+ (only to serve the files).
@@ -107,6 +118,8 @@ css/app.css             theme (night sky, glass, gold milestones), reduced-motio
 js/main.js              router, prefs, study-time tracking, SW registration
 js/db.js                IndexedDB stores + schema/migrations + backup validation
 js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normalization
+js/workshop.js          optional focus, comparison, bridge and recall exercises
+js/practice.js          visual windows, word alignment and bridge boundaries
 js/memory-map.js        map views, range selection and recall
 js/themes.js            Arabic topic cues indexed by surah and last Hafs ayah
 js/miniatures.js        reusable symbolic SVG illustrations

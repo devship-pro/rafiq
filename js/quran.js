@@ -23,6 +23,8 @@ async function getJSON(url) {
 }
 /** verses of a surah for a riwaya: [{t,p,pe,l,le,j,(h for warsh)}] 1-indexed by position+1 */
 export const loadSurah = (riwaya, s) => getJSON(`data/${riwaya === 'warsh' ? 'warsh' : 'hafs'}/${pad(s)}.json`);
+/** Precomputed reference pairs for each riwaya, indexed by surah and ayah (zero-based). */
+export const loadPairs = riwaya => getJSON(`data/pairs-${riwaya === 'warsh' ? 'warsh' : 'hafs'}.json`);
 /** التفسير الميسر, Hafs (Kufi) numbering */
 export const loadTafsir = (s) => getJSON(`data/tafsir/${pad(s)}.json`);
 

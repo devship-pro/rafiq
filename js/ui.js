@@ -60,14 +60,14 @@ export function toast(msg, tone = '') {
 }
 
 /** modal sheet; returns {el, close}. content is HTML; onMount(el, close) */
-export function sheet(html, { onMount, label = 'نافذة', wide = false } = {}) {
+export function sheet(html, { onMount, onClose, label = 'نافذة', wide = false } = {}) {
   const back = document.createElement('div');
   back.className = 'sheet-back';
   back.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}"><button class="icon-btn sheet-x" data-close aria-label="إغلاق">${icon('x')}</button>${html}</div>`;
   const prevFocus = document.activeElement;
   document.body.append(back);
   requestAnimationFrame(() => back.classList.add('in'));
-  const close = () => { back.classList.remove('in'); setTimeout(() => back.remove(), 250); document.removeEventListener('keydown', onKey); prevFocus?.focus?.(); };
+  const close = () => { onClose?.(); back.classList.remove('in'); setTimeout(() => back.remove(), 250); document.removeEventListener('keydown', onKey); prevFocus?.focus?.(); };
   const onKey = (e) => {
     if (e.key === 'Escape') close();
     if (e.key === 'Tab') { // keep focus inside
