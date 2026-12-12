@@ -1,4 +1,5 @@
 // Quran explorer: surahs, juz, bookmarks, reader with tafsir, audio, notes and memorisation status.
+import { openMap, pageParts } from '../memory-map.js';
 import { state, setKV, put, del, uid } from '../db.js';
 import { getMeta, surahName, loadSurah, count, fold, juzRanges, juzOf, RIWAYA } from '../quran.js';
 import { settings, saveSettings, coverage, verseStatus, STATUS, addPrior, learningPassage } from '../plan.js';
@@ -73,6 +74,11 @@ async function reader(root, s, focusA) {
   if (!(s >= 1 && s <= 114)) return go('#/mushaf');
   const verses = await loadSurah(st.riwaya, s);
   const info = meta.surahs[s - 1];
+  const pages = pageParts(verses);
+  function showMap(a) {
+    const part = pages.find(x => a >= x.a1 && a <= x.a2) || pages[0];
+    openMap({ ...part, s, riwaya: st.riwaya }, verses, { pages, focus: a });
+  }
   const groups = showTafsir ? await tafsirGroups(st.riwaya, s, 1, verses.length) : null;
   const notesFor = (a) => [...state.notes.values()].filter((x) => x.riwaya === st.riwaya && x.s === s && a >= x.a1 && a <= x.a2);
   const basmala = s !== 9 && !(s === 1 && st.riwaya === 'hafs');
@@ -85,7 +91,7 @@ async function reader(root, s, focusA) {
         <div class="row gap-s">${s > 1 ? `<a class="icon-btn" href="#/mushaf/${s - 1}" aria-label="السورة السابقة">${icon('chevR')}</a>` : ''}${s < 114 ? `<a class="icon-btn" href="#/mushaf/${s + 1}" aria-label="السورة التالية">${icon('chevL')}</a>` : ''}</div></div>
       <div class="surah-head"><h2>سورة ${esc(surahName(s))}</h2></div>
       <div class="row between wrap gap mb"><p class="small muted">${info.type} · ${versesWord(verses.length)} · الصفحات ${num(pg[0])}${pg[1] !== pg[0] ? '–' + num(pg[1]) : ''} · الجزء ${num(juzOf(st.riwaya, s, 1))}</p>
-        <div class="row gap-s"><button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${icon(player.state === 'playing' ? 'pause' : 'headphones')} استمع</button></div></div>
+        <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} خريطة المعاني</button><button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${icon(player.state === 'playing' ? 'pause' : 'headphones')} استمع</button></div></div>
       ${showTafsir ? `<p class="src mb">${TAFSIR_SRC}</p><div class="stack">${groups.map((g) => `<div class="verse-card">${g.verses.map((a) => `<span id="v-${a}" class="${cls(a)} q sm" data-v="${a}" role="button" tabindex="0">${verseHTML(verses[a - 1].t, a)}</span>`).join(' ')}<div class="mt-s">${tafsirHTML(g, st.riwaya)}</div></div>`).join('')}</div>`
         : `<div class="mushaf">${basmala ? '<p class="basmala" style="font-family:Amiri,serif" aria-label="بسم الله الرحمن الرحيم">﷽</p>' : ''}<p class="q">${verses.map((v, i) => `<span id="v-${i + 1}" class="${cls(i + 1)}" data-v="${i + 1}" role="button" tabindex="0">${esc(v.t)} ${mark(i + 1)}</span>`).join(' ')}</p></div>`}
       <div class="row wrap gap mt small muted">${STATUS.slice(1).map((x) => `<span class="row gap-s"><span class="dot-s st-${x.k}"></span>${x.label}</span>`).join('')}</div>`;
@@ -101,6 +107,7 @@ async function reader(root, s, focusA) {
       <div data-taf class="mt"><p class="small muted">جارٍ تحميل التفسير…</p></div>
       <div class="row wrap gap-s mt">
         <button class="btn sm teal" data-play>${icon('headphones')} استمع</button>
+        <button class="btn sm ghost" data-map>${icon('map')} خريطة الصفحة</button>
         <button class="btn sm ghost" data-bm>${icon('bookmark')} ${isBm(s, a) ? 'أزل العلامة' : 'علامة'}</button>
         <button class="btn sm ghost" data-note>${icon('pen')} ملاحظة</button>
       </div>
@@ -110,10 +117,9 @@ async function reader(root, s, focusA) {
     {
       label: 'الآية ' + a,
       onMount: async (el, close) => {
-        const g = (await tafsirGroups(st.riwaya, s, a, a))[0];
-        el.querySelector('[data-taf]').innerHTML = `<p class="src">${TAFSIR_SRC}</p><div class="mt-s">${tafsirHTML(g, st.riwaya)}</div>`;
         el.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;
+          if ('map' in b.dataset) { close(); return showMap(a); }
           if (b.dataset.play !== undefined) player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: [a] });
           if (b.dataset.bm !== undefined) { await toggleBm(s, a); close(); paint(); }
           if (b.dataset.note !== undefined) { close(); noteSheet(a); }
@@ -124,6 +130,13 @@ async function reader(root, s, focusA) {
           }
           if (b.dataset.prior !== undefined) { close(); priorSheet(a); }
         };
+        const taf = el.querySelector('[data-taf]');
+        try {
+          const [g] = await tafsirGroups(st.riwaya, s, a, a);
+          taf.innerHTML = `<p class="src">${TAFSIR_SRC}</p><div class="mt-s">${tafsirHTML(g, st.riwaya)}</div>`;
+        } catch {
+          taf.textContent = 'التفسير غير متاح حالياً. أعد فتح الآية عند الاتصال.';
+        }
       },
     });
   }
@@ -183,6 +196,7 @@ async function reader(root, s, focusA) {
     if (player.cur) root.querySelector('#v-' + player.cur.a)?.classList.add('sel');
   });
   root.onclick = async (e) => {
+    if (e.target.closest('[data-map]')) return showMap(focusA || 1);
     if (e.target.closest('[data-taf]')) { showTafsir = !showTafsir; return go(location.hash); }
     if (e.target.closest('[data-playsurah]')) {
       if (player.state === 'playing') return player.pause();

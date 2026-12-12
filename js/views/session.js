@@ -1,4 +1,5 @@
 // Guided memorisation session: one focused step at a time, auto-saved, resumable.
+import { mapButton, openMap } from '../memory-map.js';
 import { state, setKV, delKV, put, del, uid, onChange } from '../db.js';
 import { surahName, loadSurah, count, words, RIWAYA, surahOrder } from '../quran.js';
 import { settings, todayAssignment, createLearningPassage, rangeFrom, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage, PRAYERS, prayerProgress } from '../plan.js';
@@ -180,6 +181,8 @@ export async function render(root, params) {
 
   // ----- painting -----
   let paintedStep = -1;
+  const previous = () => S.step === 0 && prevP;
+  const mapBlind = () => !!previous() || (TRI ? S.step >= 3 && S.step < LAST : [4,5].includes(S.step) || (S.step === 3 && S.memo.v[S.memo.cur]?.phase === 'recall'));
   function paint(keepScroll) {
     const y = scrollY;
     if (paintedStep !== S.step) player.stop();
@@ -197,6 +200,7 @@ export async function render(root, params) {
       </div>
       <section class="card step-card" aria-labelledby="step-h">
         <div class="step-head"><span class="n">${num(S.step + 1)}</span><div><h2 id="step-h" tabindex="-1">${STEPS_[S.step].t}</h2><p class="small muted">${STEPS_[S.step].d}</p></div></div>
+        ${S.step === LAST ? '' : mapButton(previous() || S, previous() ? prevVerses : verses, mapBlind())}
         <div data-body>${(TRI ? TBODY : BODY)[S.step]()}</div>
       </section>
       ${S.step < LAST ? `<div class="step-nav">
@@ -569,6 +573,19 @@ export async function render(root, params) {
     const b = e.target.closest('button, [data-goto], .qw');
     if (!b) return;
     const ds = b.dataset;
+    if ('map' in ds) {
+      const p = previous() || S;
+      const focus = !TRI && S.step === 3 ? S.memo.cur : S.step === LISTEN_STEP ? player.cur?.a : p.a1;
+      const onReveal = TRI && S.step === 3 && !S.tri.checking ? ({ a1, a2 }) => {
+        if (ended || S.step !== 3 || !root.isConnected) return;
+        for (let a = a1; a <= a2; a++) {
+          if (!S.tri.peek.includes(a)) S.tri.peek.push(a);
+        }
+        save(true);
+        repaint();
+      } : null;
+      return openMap(p, previous() ? prevVerses : verses, { blind: mapBlind(), focus, onReveal });
+    }
     if (ds.exit !== undefined) { save(true, true); go('#/home'); return; }
     if (ds.goto !== undefined) { S.step = +ds.goto; save(); paint(); return; }
     if (ds.step) { S.step = Math.max(0, Math.min(LAST, S.step + +ds.step)); save(); paint(); return; }

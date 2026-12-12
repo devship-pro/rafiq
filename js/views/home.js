@@ -1,3 +1,4 @@
+import { mapButton, openMap } from '../memory-map.js';
 import { state, setKV } from '../db.js';
 import { surahName, loadSurah, RIWAYA } from '../quran.js';
 import { settings, saveSettings, todayAssignment, dueReviews, estimateSession, stats, isNewDay, isReviewDay, lastNDays, advice, stepAmount, amountLabel, spreadOverdue, rangeLabel, passagesOf, prayerProgress } from '../plan.js';
@@ -39,8 +40,8 @@ export async function render(root) {
   const active = state.passages.get(state.kv.activeSession?.passageId)?.state === 'learning' ? state.kv.activeSession : null;
   const week = lastNDays(7);
   const advices = advice();
-  let firstWords = '';
-  if (assign) { const v = await loadSurah(st.riwaya, assign.s); firstWords = v[assign.a1 - 1].t.split(' ').slice(0, 6).join(' '); }
+  let firstWords = '', assignedVerses;
+  if (assign) { assignedVerses = await loadSurah(st.riwaya, assign.s); firstWords = assignedVerses[assign.a1 - 1].t.split(' ').slice(0, 6).join(' '); }
   const overdue = dues.filter((p) => p.srs.due < day).length;
   const weakN = s.byStatus[3];
   const memorizedAny = passagesOf().some((p) => p.state === 'memorized');
@@ -68,7 +69,7 @@ export async function render(root) {
   </header>
   ${advices.map((a) => `<div class="notice ${a.tone === 'warn' ? 'warn' : a.tone === 'gold' ? 'gold' : ''} mb" data-adv="${esc(a.id)}">${icon(a.tone === 'gold' ? 'star' : a.tone === 'warn' ? 'info' : 'moon')}<div class="grow"><b style="font-weight:500">${esc(a.title)}</b><p class="small mt-s">${esc(a.text)}</p><div class="row wrap gap-s mt-s">${a.actions.map((x) => `<button class="btn sm teal" data-advact="${esc(x.id)}">${esc(x.label)}</button>`).join('')}<button class="btn sm ghost" data-dismiss="${esc(a.id)}">ليس الآن</button></div></div></div>`).join('')}
   <div class="grid two">
-    <section class="card hero" aria-labelledby="h-today">${orbitSvg(s.pct)}<h2 id="h-today" class="sr">حفظ اليوم</h2><div style="position:relative">${heroBody()}</div></section>
+    <section class="card hero" aria-labelledby="h-today">${orbitSvg(s.pct)}<h2 id="h-today" class="sr">حفظ اليوم</h2><div style="position:relative">${heroBody()}${assign ? mapButton({ ...assign, riwaya: st.riwaya }, assignedVerses) : ''} </div></section>
     <section class="card" aria-labelledby="h-rev">
       <div class="card-h"><h2 id="h-rev">${icon('review')} ماذا أراجع؟</h2>${dues.length ? `<span class="pill ${overdue ? 'peach' : 'teal'}">${num(dues.length)} مقطع</span>` : ''}</div>
       ${dues.length ? `<div class="list">${dues.slice(0, 3).map((p) => `<a class="item" href="#/review/${p.id}"><span class="dot-s ${p.srs.due < day ? 'st-3' : 'st-2'}"></span><span class="grow">${esc(rangeLabel(p))}</span><span class="meta">${p.srs.due < day ? 'متأخرة' : p.srs.stage === 0 ? 'مراجعة نفس اليوم' : 'اليوم'}</span></a>`).join('')}</div>
@@ -95,6 +96,7 @@ export async function render(root) {
 
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if ('map' in b.dataset) return openMap({ ...assign, riwaya: st.riwaya }, assignedVerses);
     if (b.dataset.act === 'resume') { await saveSettings({ paused: false }); toast('استُؤنف الحفظ الجديد'); return render(root); }
     if (b.dataset.dismiss) { await setKV('dismissed', { ...(state.kv.dismissed || {}), [b.dataset.dismiss]: day }); return render(root); }
     const a = b.dataset.advact; if (!a) return;

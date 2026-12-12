@@ -19,6 +19,18 @@ Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). 
   Listening, reading and reciting default to 3 times and the prayers to 6 each; you can change them all (0 turns the prayer stage off). The previous passage is still reviewed first if that requirement is on.
 - **الجلسة الموجّهة (guided):** the 8-step verse-by-verse session: meaning, vocabulary, gradual hiding, comprehension and reflection.
 
+## Illustrated memory maps
+
+Open **خريطة المعاني** from the daily assignment, either session method, a review or the Mushaf reader. In the reader, select a page in the current surah or tap a verse and choose **خريطة الصفحة**. A session always uses its assigned range, even if it starts mid-page.
+
+- **حسب المعنى** groups consecutive ayat by topic. Tap a drawing to read the verses and expand التفسير الميسر.
+- **آية آية** uses a matching word or the opening words of each ayah as a cue. A single theme spanning multiple ayat starts in this view.
+- **اختبر نفسك** hides the text so you can recall the sequence from drawings. During a triple-method recitation attempt, revealing full text counts the ayat you uncovered once each. Looking at a drawing alone leaves the count unchanged.
+
+The Arabic titles and symbolic drawings are editorial memory aids. They describe the broader passage, which can extend beyond the selected ayat. They have not been reviewed by a scholar. Quran text and tafsir stay separate and use the existing reading and alignment data. The drawings and cue index are bundled for offline use.
+
+To check ranges, artwork references and coverage across both readings, run `node tools/check-maps.mjs` with Node.js 22.7+.
+
 ## Run it
 
 Requires Node.js 18+ (only to serve the files).
@@ -95,6 +107,9 @@ css/app.css             theme (night sky, glass, gold milestones), reduced-motio
 js/main.js              router, prefs, study-time tracking, SW registration
 js/db.js                IndexedDB stores + schema/migrations + backup validation
 js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normalization
+js/memory-map.js        map views, range selection and recall
+js/themes.js            Arabic topic cues indexed by surah and last Hafs ayah
+js/miniatures.js        reusable symbolic SVG illustrations
 js/srs.js               spaced-repetition scheduling
 js/plan.js              settings, daily assignment, coverage, stats, advice
 js/audio.js             reciters, player, offline audio cache

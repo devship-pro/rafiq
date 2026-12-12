@@ -1,4 +1,5 @@
 // Spaced-repetition reviews: buckets, a focused review player, and reinforcement for weak passages.
+import { mapButton, openMap } from '../memory-map.js';
 import { state, put, uid } from '../db.js';
 import { loadSurah, surahName } from '../quran.js';
 import { settings, reviewBuckets, dueReviews, reviewMinutes, rangeLabel, logDay, STATUS, isNewDay } from '../plan.js';
@@ -75,6 +76,7 @@ async function reviewOne(root, id, queue) {
       ${R.done ? doneView(p) : `
       <section class="card">
         ${early ? `<div class="notice mb">${icon('info')}<span class="small">هذا المقطع غير مستحق بعد (${daysWord(diffDays(p.srs.due, day))}). المراجعة المبكرة تُسجَّل، ولا تؤخر موعده إن كانت ناجحة.</span></div>` : ''}
+        ${mapButton(p, verses, true)}
         <div class="row between wrap gap"><p class="small muted">سمّع المقطع من ذاكرتك، واكشف الآيات عند الحاجة فقط.</p>
           <button class="btn sm ghost" data-all>${icon(R.all ? 'eyeOff' : 'eye')} ${R.all ? 'أخفِ النص' : 'أظهر الكل'}</button></div>
         <div class="stack mt">${range.map((a) => R.all || R.shown.has(a) ? `<div class="verse-card"><p class="q sm">${verseHTML(verses[a - 1].t, a)}</p></div>` : `<button class="verse-card row between" style="width:100%;cursor:pointer;color:inherit;padding:10px 16px" data-reveal="${a}"><span class="muted small">الآية ${num(a)} مخفية</span><span class="small teal row gap-s">${icon('eye')} اكشفها</span></button>`).join('')}</div>
@@ -116,6 +118,7 @@ async function reviewOne(root, id, queue) {
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const ds = b.dataset;
+    if ('map' in ds) return openMap(p0, verses, { blind: true });
     if (ds.all !== undefined) { R.all = !R.all; return paint(); }
     if (ds.reveal) { R.shown.add(+ds.reveal); return paint(); }
     if (ds.cnt) { const [k, d] = ds.cnt.split(':'); R[k] = Math.max(0, R[k] + +d); return paint(); }
