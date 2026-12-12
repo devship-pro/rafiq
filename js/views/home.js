@@ -1,6 +1,6 @@
 import { state, setKV } from '../db.js';
 import { surahName, loadSurah, RIWAYA } from '../quran.js';
-import { settings, saveSettings, todayAssignment, dueReviews, estimateSession, stats, isNewDay, isReviewDay, lastNDays, advice, stepAmount, amountLabel, spreadOverdue, rangeLabel, passagesOf } from '../plan.js';
+import { settings, saveSettings, todayAssignment, dueReviews, estimateSession, stats, isNewDay, isReviewDay, lastNDays, advice, stepAmount, amountLabel, spreadOverdue, rangeLabel, passagesOf, prayerProgress } from '../plan.js';
 import { today } from '../srs.js';
 import { icon, esc, num, pct, minutes, gregorian, hijri, ring, toast, versesWord } from '../ui.js';
 import { go } from '../main.js';
@@ -33,7 +33,9 @@ export async function render(root) {
   const [assign, dues] = [await todayAssignment(), dueReviews(day)];
   const s = stats();
   const est = estimateSession(assign, dues);
-  const doneToday = [...state.sessions.values()].filter((x) => x.completedAt?.startsWith(day)).length;
+  const doneToday = [...state.sessions.values()].filter((x) => x.completedAt?.startsWith(day)
+    // a page finished with the prayers of two days does not use up today's new page
+    && !(x.method === 'triple' && !x.startedAt?.startsWith(day))).length;
   const active = state.passages.get(state.kv.activeSession?.passageId)?.state === 'learning' ? state.kv.activeSession : null;
   const week = lastNDays(7);
   const advices = advice();
@@ -48,6 +50,11 @@ export async function render(root) {
     const range = `<div class="mt-s"><span class="today-range">سورة ${esc(surahName(assign.s))}</span> <span class="muted">— ${assign.a1 === assign.a2 ? `الآية ${assign.a1}` : `الآيات ${assign.a1}–${assign.a2}`}</span></div>
       <p class="q sm mt-s" style="opacity:.85;line-height:1.9">${esc(firstWords)}…</p>`;
     const meta = `<div class="row wrap gap-s mt-s"><span class="pill gold">${versesWord(assign.a2 - assign.a1 + 1)}</span><span class="pill">${icon('clock')} نحو ${minutes(est.newMin)}</span><span class="pill">${RIWAYA[st.riwaya]}</span></div>`;
+    const pr = active?.method === 'triple' && st.triple.prayer && active.tri?.attempts.length >= st.triple.recite ? prayerProgress(active) : null;
+    if (pr && !pr.ok) return `<p class="kicker">التثبيت مع الصلوات</p>${range}
+      <div class="row wrap gap-s mt-s">${pr.list.map((x) => `<span class="pill ${x.n >= pr.each ? 'teal' : ''}">${x.label} ${num(x.n)}/${num(pr.each)}</span>`).join('')}</div>
+      <p class="small muted mt-s">سمّعتها ${num(pr.done)} من ${num(pr.total)}. تُفتح الصفحة التالية عند إتمامها.</p>
+      <div class="mt"><a class="btn primary big" href="#/session">${icon('repeat')} سمّعها الآن</a></div>`;
     if (active || assign.resume) return `<p class="kicker">جلسة لم تكتمل</p>${range}${meta}<div class="mt"><a class="btn primary big" href="#/session">${icon('play')} أكمل الجلسة</a></div><p class="tiny muted mt-s">حُفظ تقدّمك تلقائياً.</p>`;
     if (st.paused) return `<p class="kicker">ماذا سأحفظ اليوم؟</p><h2 class="mt-s">الحفظ الجديد متوقف مؤقتاً</h2><p class="muted small mt-s">تستمر المراجعات كالمعتاد. التالي حين تستأنف: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}.</p><div class="mt"><button class="btn teal" data-act="resume">استأنف الحفظ الجديد</button></div>`;
     if (doneToday) return `<p class="kicker">ماذا سأحفظ اليوم؟</p><h2 class="mt-s gold">أتممت حفظ اليوم، بارك الله فيك</h2><p class="muted small mt-s">التالي: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}. الأفضل أن تبدأه غداً بعد تثبيت ما حفظت.</p><div class="row wrap gap mt"><a class="btn ghost" href="#/session">احفظ مقطعاً إضافياً</a></div>`;

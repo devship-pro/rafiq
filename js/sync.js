@@ -104,6 +104,21 @@ export function mergeDay(a, b) {
   return out;
 }
 
+/** the same open session on two devices: the one the user touched last wins, and the counts with each prayer
+ *  merge on their own, so repetitions done on the phone and on the computer are all kept */
+export function mergeSession(a, b, ua = 0, ub = 0) {
+  const ma = a.mod || ua, mb = b.mod || ub;
+  const out = structuredClone(mb > ma ? b : a);
+  if (a.id !== b.id) return out;
+  out.sec = Math.max(a.sec || 0, b.sec || 0);
+  const pa = a.tri?.pr || {}, pb = b.tri?.pr || {};
+  if (out.tri) { out.tri.pr = {}; for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) out.tri.pr[k] = { ...((pb[k]?.u || 0) > (pa[k]?.u || 0) ? pb[k] : pa[k] || pb[k]) }; }
+  return out;
+}
+
+// when a kv value was last really changed: for the open session that is the user's last action, not the study timer's save
+const kvTime = (k, v, u) => (k === 'activeSession' && v?.mod) || u || 0;
+
 /** this device's data split into cloud docs */
 function buckets() {
   const main = { kv: {}, tomb: state.kv._tomb || {}, passages: [...state.passages.values()].sort(byId('id')) };
@@ -126,13 +141,18 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
   let n = 0;
   for (const p of parts) for (const [k, [v, u]] of Object.entries(p.kv || {})) {
     if (LOCAL_KV.has(k)) continue;
-    if (tombs['kv:' + k] !== undefined && tombs['kv:' + k] >= u) continue;
+    if (tombs['kv:' + k] !== undefined && tombs['kv:' + k] >= kvTime(k, v, u)) continue;
     const has = k in state.kv, lu = kvU[k] || 0;
+    if (k === 'activeSession' && has && v && state.kv[k] && !(preferRemoteKV && v.id !== state.kv[k].id)) {
+      const m = mergeSession(state.kv[k], v, lu, u);
+      if (stable(m) !== stable(state.kv[k])) { kv[k] = [m, Math.max(u, lu)]; n++; } else if (u > lu) kvU[k] = u;
+      continue;
+    }
     const val = k === 'settings' ? { ...v, ...pick(state.kv.settings, LOCAL_SETTINGS) } : v;
     if (has && stable(val) === stable(state.kv[k])) continue;
     if (!has || u > lu || preferRemoteKV) { kv[k] = [val, u]; n++; }
   }
-  for (const k of Object.keys(state.kv)) { const t = tombs['kv:' + k]; if (!LOCAL_KV.has(k) && !(k in kv) && t !== undefined && t >= (kvU[k] || 0)) { kvDel.push(k); n++; } }
+  for (const k of Object.keys(state.kv)) { const t = tombs['kv:' + k]; if (!LOCAL_KV.has(k) && !(k in kv) && t !== undefined && t >= kvTime(k, state.kv[k], kvU[k])) { kvDel.push(k); n++; } }
   for (const s of ['passages', 'notes', 'reviews', 'sessions']) {
     for (const p of parts) for (const r of p[s] || []) {
       const t = tombs[s + ':' + r.id];

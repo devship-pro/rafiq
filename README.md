@@ -14,7 +14,9 @@ Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). 
   2. Read the page N times.
   3. Recite it N times without looking. Each attempt is checked against the text, with mistakes and hesitations counted.
   
-  N defaults to 3 per stage and you can change it. The previous passage is still reviewed first if that requirement is on.
+  4. Recite it from memory with the five daily prayers: 6 times with each, 30 in all. The next page stays locked until this is done. The stage can spread over a day or more; the app does not know prayer times, you pick the prayer.
+
+  Listening, reading and reciting default to 3 times and the prayers to 6 each; you can change them all (0 turns the prayer stage off). The previous passage is still reviewed first if that requirement is on.
 - **الجلسة الموجّهة (guided):** the 8-step verse-by-verse session: meaning, vocabulary, gradual hiding, comprehension and reflection.
 
 ## Run it

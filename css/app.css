@@ -384,3 +384,10 @@ html.motion-none *,html.motion-none *::before,html.motion-none *::after{animatio
 .dots.big{gap:8px}
 .dots.big i{width:16px;height:16px}
 .dots i.extra.on{background:var(--gold,#e8cf9c)}
+/* recitations with the five prayers */
+.prayers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.prayer{display:grid;gap:4px;justify-items:center;padding:12px 4px;border-radius:14px;border:1px solid var(--line2);background:var(--glass);color:var(--ink);cursor:pointer;font-size:.9rem}
+.prayer b{font-size:1.15rem;font-weight:500;min-height:1.7rem;display:flex;align-items:center}
+.prayer small{color:var(--mut);font-size:.8rem;font-weight:400}
+.prayer[aria-pressed=true]{border-color:rgba(232,207,156,.65);background:var(--goldbg)}
+.prayer.full b{color:var(--teal)}

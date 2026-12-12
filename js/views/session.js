@@ -1,7 +1,7 @@
 // Guided memorisation session: one focused step at a time, auto-saved, resumable.
-import { state, setKV, delKV, put, del, uid } from '../db.js';
+import { state, setKV, delKV, put, del, uid, onChange } from '../db.js';
 import { surahName, loadSurah, count, words, RIWAYA, surahOrder } from '../quran.js';
-import { settings, todayAssignment, createLearningPassage, rangeFrom, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage } from '../plan.js';
+import { settings, todayAssignment, createLearningPassage, rangeFrom, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage, PRAYERS, prayerProgress } from '../plan.js';
 import { schedule, newSrs, today, diffDays, GRADES } from '../srs.js';
 import { RECITERS, reciterOf, player, downloadPassage, isPassageCached } from '../audio.js';
 import { verseHTML, tafsirGroups, tafsirHTML, TAFSIR_SRC, mark } from '../verses.js';
@@ -24,9 +24,11 @@ const triSteps = (N) => [
   { t: `استمع ${timesWord(N.listen)}`, d: 'استمع إلى قارئ متقن يتلو الصفحة كاملة، وعينك على المصحف.' },
   { t: `اقرأ ${timesWord(N.read)}`, d: 'اقرأ الصفحة بالنظر بصوت مسموع وبتأنٍّ، كما سمعتها من القارئ.' },
   { t: `سمّع ${timesWord(N.recite)}`, d: 'سمّع الصفحة من ذاكرتك دون نظر، ثم تحقق منها وسجّل أخطاءك بصدق.' },
+  ...(N.prayer ? [{ t: `ثبّتها مع الصلوات: ${timesWord(N.prayer * PRAYERS.length)}`, d: `سمّع الصفحة دون نظر ${timesWord(N.prayer)} مع كل صلاة من الصلوات الخمس، ثم تُفتح لك الصفحة التالية.` }] : []),
   STEPS[7],
 ];
-const freshTri = () => ({ listen: 0, read: 0, attempts: [], peek: [], checking: false, m: 0, h: 0 });
+// pr: { prayer: { n, u } } — u is the time of its last change, so counts from two devices merge per prayer
+const freshTri = () => ({ listen: 0, read: 0, attempts: [], peek: [], checking: false, m: 0, h: 0, pr: {}, prCur: null });
 const PREV_GRADES = [
   { g: 3, label: 'متقن' }, { g: 2, label: 'متردد' }, { g: 1, label: 'كثير الأخطاء' }, { g: 0, label: 'لم أتذكر' },
 ];
@@ -46,7 +48,7 @@ const REFLECT = [
 
 function freshSession(p, prev, method = 'guided') {
   return {
-    method, tri: freshTri(),
+    method, tri: freshTri(), mod: Date.now(),
     id: uid(), passageId: p.id, riwaya: p.riwaya, s: p.s, a1: p.a1, a2: p.a2, startedAt: new Date().toISOString(), sec: 0, step: 0,
     prev: { passageId: prev?.id || null, grade: null, srsBefore: prev ? prev.srs : null, reinforce: 0, revealed: [], showAll: false },
     meaning: { understood: false, vocabDone: false, topic: '', explain: '' },
@@ -102,6 +104,7 @@ export async function render(root, params) {
   // a session keeps its method; one not yet started follows the current setting
   S.method ||= 'guided';
   S.tri ||= freshTri();
+  S.tri.pr ||= {};
   if (S.method !== st.method && S.step === 0 && !(S.visited || []).length && S.prev.grade === null) { S.method = st.method; await setKV('activeSession', S); }
   const verses = await loadSurah(S.riwaya, S.s);
   const prevP = S.prev.passageId ? state.passages.get(S.prev.passageId) : null;
@@ -113,22 +116,38 @@ export async function render(root, params) {
   const N = st.triple;
   const STEPS_ = TRI ? triSteps(N) : STEPS;
   const LAST = STEPS_.length - 1;
+  S.step = Math.min(S.step, LAST);
   const LISTEN_STEP = TRI ? 1 : 2;
   const pages = [verses[S.a1 - 1].p, verses[S.a2 - 1].pe ?? verses[S.a2 - 1].p];
   let audioCached = await isPassageCached(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2);
-    const save = (now) => { clearTimeout(saveT); if (ended) return; if (now) return setKV('activeSession', S); saveT = setTimeout(() => setKV('activeSession', S), 350); };
+  // mod marks the user's last action; the study timer saves without it, so an idle open page never outranks another device
+  const save = (now, idle) => { clearTimeout(saveT); if (ended) return; if (!idle) S.mod = Date.now(); if (now) return setKV('activeSession', S); saveT = setTimeout(() => setKV('activeSession', S), 350); };
   const vstate = (a) => (S.memo.v[a] ||= { look: 0, recall: 0, phase: 'look', shown: false, ok: false });
   const peek = new Set();
 
   setTracking(true);
-  timer = setInterval(() => { if (document.visibilityState === 'visible') { S.sec += 15; save(); } }, 15000);
+  timer = setInterval(() => { if (document.visibilityState === 'visible') { S.sec += 15; save(false, true); } }, 15000);
+  // the session changed on another device: continue from the merged copy, or leave if it was finished there
+  const unsubData = onChange(() => {
+    if (ended) return;
+    const cur = state.kv.activeSession;
+    if (cur?.id !== S.id || state.passages.get(S.passageId)?.state !== 'learning') {
+      ended = true; clearTimeout(saveT); clearInterval(timer);
+      if (cur?.id === S.id) delKV('activeSession');
+      toast('أُنهيت هذه الجلسة على جهازك الآخر'); go('#/home'); return;
+    }
+    if (cur === S) return;
+    const step = S.step;
+    S = cur; S.tri ||= freshTri(); S.tri.pr ||= {}; S.step = Math.min(step, LAST);
+    if (!/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '')) repaint();
+  });
   const unsub = player.subscribe(() => paintPlayerState());
 
   // ----- requirement checks -----
   function reqs() {
     const m = st.mandatory;
     if (TRI) {
-      const at = S.tri.attempts, last = at[at.length - 1];
+      const at = S.tri.attempts, last = at[at.length - 1], pr = prayerProgress(S, N.prayer);
       return [
         { k: 'prevReview', label: 'مراجعة المحفوظ السابق', step: 0, req: m.prevReview, ok: !prevP || S.prev.grade !== null, why: 'سمّع المحفوظ السابق وقيّمه' },
         { k: 'triListen', label: `الاستماع إلى القارئ ${timesWord(N.listen)}`, step: 1, req: true, ok: S.tri.listen >= N.listen, why: `استمعت ${num(S.tri.listen)} من ${num(N.listen)}` },
@@ -136,6 +155,7 @@ export async function render(root, params) {
         { k: 'triRead', label: `القراءة بالنظر ${timesWord(N.read)}`, step: 2, req: true, ok: S.tri.read >= N.read, why: `قرأت ${num(S.tri.read)} من ${num(N.read)}` },
         { k: 'triRecite', label: `التسميع دون نظر ${timesWord(N.recite)}`, step: 3, req: true, ok: at.length >= N.recite, why: `سمّعت ${num(at.length)} من ${num(N.recite)}` },
         { k: 'selfEval', label: 'اجتياز التقييم الذاتي للحفظ', step: 3, req: m.selfEval, ok: !!last && last.g >= 2, why: 'يلزم أن يكون آخر تسميع «متقن» أو «متردد»' },
+        ...(N.prayer ? [{ k: 'triPrayer', label: `التسميع مع الصلوات الخمس ${timesWord(pr.total)}`, step: 4, req: true, ok: pr.ok, why: `سمّعتها ${num(pr.done)} من ${num(pr.total)}. بقي: ${pr.left.map((x) => x.label).join('، ')}` }] : []),
       ];
     }
     const vok = range.every((a) => S.memo.v[a]?.ok);
@@ -346,6 +366,9 @@ export async function render(root, params) {
   // ----- triple method -----
   const pageText = () => `<div class="mushaf mt"><p class="q">${range.map((a) => verseHTML(verses[a - 1].t, a, { attrs: `data-pv="${a}"` })).join(' ')}</p></div>`;
   const counter = (done, total) => `<div class="tri-count" aria-label="${num(Math.min(done, total))} من ${num(total)}"><div class="dots big" aria-hidden="true">${Array.from({ length: Math.max(total, done) }, (_, i) => `<i class="${i < done ? 'on' : ''}${i >= total ? ' extra' : ''}"></i>`).join('')}</div><b>${num(done)} <span class="muted small">/ ${num(total)}</span></b></div>`;
+  const peekList = () => range.map((a) => S.tri.peek.includes(a)
+    ? `<div class="verse-card"><p class="q sm">${verseHTML(verses[a - 1].t, a)}</p></div>`
+    : `<button class="verse-card row between" style="width:100%;cursor:pointer;color:inherit;padding:10px 16px" data-tripeek="${a}"><span class="muted small">الآية ${num(a)} مخفية</span><span class="small teal row gap-s">${icon('eye')} اكشفها</span></button>`).join('');
   const TGRADES = [{ g: 3, label: 'متقن' }, { g: 2, label: 'متردد' }, { g: 1, label: 'كثير الأخطاء' }, { g: 0, label: 'لم أتذكر' }];
   const TBODY = [
     BODY[0],
@@ -395,9 +418,7 @@ export async function render(root, params) {
         body = `${counter(at.length, N.recite)}
           <p class="kicker mt">${enough ? 'تسميع إضافي' : `المحاولة ${num(k)} من ${num(N.recite)}`}</p>
           <p class="small muted mt-s">سمّع الصفحة من أولها دون نظر. إن توقفت فاكشف الآية التي تحتاجها فقط، وتُسجَّل على هذه المحاولة.</p>
-          <div class="stack mt">${range.map((a) => t.peek.includes(a)
-            ? `<div class="verse-card"><p class="q sm">${verseHTML(verses[a - 1].t, a)}</p></div>`
-            : `<button class="verse-card row between" style="width:100%;cursor:pointer;color:inherit;padding:10px 16px" data-tripeek="${a}"><span class="muted small">الآية ${num(a)} مخفية</span><span class="small teal row gap-s">${icon('eye')} اكشفها</span></button>`).join('')}</div>
+          <div class="stack mt">${peekList()}</div>
           <button class="btn primary mt" data-tricheck>${icon('eye')} انتهيت — تحقق من تسميعي</button>`;
       } else {
         body = `<p class="kicker">تحقق من المحاولة ${num(k)}</p>
@@ -419,8 +440,27 @@ export async function render(root, params) {
         + hist
         + `<p class="tiny muted mt">لا يتحقق التطبيق من تلاوتك صوتياً لأن التعرف الآلي على التلاوة غير موثوق بما يكفي؛ التقييم ذاتي، والأفضل التسميع على شخص آخر.</p>`;
     },
+    // with the five prayers
+    ...(N.prayer ? [() => {
+      const pr = prayerProgress(S, N.prayer);
+      const cur = curPrayer(pr), next = nextPrayer(pr, cur.k), full = cur.n >= pr.each;
+      return `<div class="tri-count"><div class="grow"><div class="bar" aria-hidden="true"><i style="animation:none;width:${(pr.done / pr.total) * 100}%"></i></div></div><b>${num(pr.done)} <span class="muted small">/ ${num(pr.total)}</span></b></div>
+        <div class="prayers mt" role="group" aria-label="الصلوات">${pr.list.map((x) => `<button class="prayer ${x.n >= pr.each ? 'full' : ''}" aria-pressed="${x.k === cur.k}" data-prayer="${x.k}" aria-label="${x.label}: ${num(x.n)} من ${num(pr.each)}"><span>${x.label}</span><b>${x.n >= pr.each ? icon('check') : `${num(x.n)}<small>/${num(pr.each)}</small>`}</b></button>`).join('')}</div>
+        ${pr.ok ? `<p class="teal mt">${icon('check')} أتممت ${timesWord(pr.total)} مع الصلوات الخمس. انتقل إلى الخطوة الأخيرة لتُفتح لك الصفحة التالية.</p>` : `
+        <div class="verse-card cur mt center">
+          <p class="kicker">مع صلاة ${cur.label}</p>
+          <div class="dots big mt-s" aria-hidden="true">${Array.from({ length: pr.each }, (_, i) => `<i class="${i < cur.n ? 'on' : ''}"></i>`).join('')}</div>
+          ${full ? `<p class="teal mt-s">${icon('check')} أتممت نصيب ${cur.label}.</p><button class="btn teal mt-s" data-prayer="${next.k}">انتقل إلى ${next.label}</button>`
+            : `<div class="mt-s"><button class="btn primary big" data-prplus>${icon('repeat')} سمّعتها مرة دون نظر</button></div>`}
+        </div>`}
+        ${cur.n ? `<button class="btn sm ghost mt-s" data-prminus>${icon('minus')} أنقص واحدة من ${cur.label}</button>` : ''}
+        ${pr.ok ? '' : `<p class="small muted mt">ابدأ بأي صلاة قادمة، ثم عد إلى هنا مع كل صلاة؛ عدّك محفوظ ولو أغلقت التطبيق. إن توقفت فاكشف الآية التي تحتاجها، ثم أعد الصفحة من أولها.</p>
+        <div class="stack mt">${peekList()}</div>`}`;
+    }] : []),
     BODY[7],
   ];
+  function curPrayer(pr) { return pr.list.find((x) => x.k === S.tri.prCur) || pr.left[0] || pr.list[0]; }
+  function nextPrayer(pr, k) { const i = pr.list.findIndex((x) => x.k === k); return [...pr.list.slice(i + 1), ...pr.list.slice(0, i)].find((x) => x.n < pr.each) || pr.list[i]; }
 
   // ----- vocab -----
   function vocabNotes() {
@@ -481,7 +521,8 @@ export async function render(root, params) {
 
   // ----- actions -----
   async function complete() {
-    if (reqs().some((r) => r.req && !r.ok)) return;
+    if (ended || reqs().some((r) => r.req && !r.ok)) return;
+    ended = true; clearTimeout(saveT); clearInterval(timer);
     const p = state.passages.get(S.passageId);
     const now = new Date().toISOString();
     await put('passages', { ...p, state: 'memorized', memorizedAt: now, srs: newSrs(today()) });
@@ -492,7 +533,6 @@ export async function render(root, params) {
     if (S.test.forgotten.length || S.test.mistakes) await put('notes', { id: uid(), ...noteAt, cat: 'recitation', text: `تسميع يوم الحفظ: ${S.test.mistakes} أخطاء، ${S.test.hesitations} تردد${S.test.forgotten.length ? '، آيات منسية: ' + S.test.forgotten.join('، ') : ''}.` });
     await put('sessions', { id: S.id, method: S.method, passageId: S.passageId, riwaya: S.riwaya, s: S.s, a1: S.a1, a2: S.a2, startedAt: S.startedAt, completedAt: now, sec: S.sec, grade: S.test.grade, mistakes: S.test.mistakes, hesitations: S.test.hesitations, teacher: S.listen.teacher, prevGrade: S.prev.grade });
     await logDay({ newAyat: n, sessions: 1 });
-    ended = true; clearTimeout(saveT); clearInterval(timer);
     await delKV('activeSession');
     player.stop();
     root.innerHTML = `<section class="card center" style="padding:36px 20px;margin-top:6vh">
@@ -505,8 +545,8 @@ export async function render(root, params) {
 
   async function cancelSession(silent) {
     const p = state.passages.get(S?.passageId);
-    if (p && p.state === 'learning') await del('passages', p.id);
     ended = true; clearTimeout(saveT);
+    if (p && p.state === 'learning') await del('passages', p.id);
     await delKV('activeSession');
     if (!silent) { toast('أُلغيت الجلسة'); go('#/home'); }
   }
@@ -529,12 +569,24 @@ export async function render(root, params) {
     const b = e.target.closest('button, [data-goto], .qw');
     if (!b) return;
     const ds = b.dataset;
-    if (ds.exit !== undefined) { save(true); go('#/home'); return; }
+    if (ds.exit !== undefined) { save(true, true); go('#/home'); return; }
     if (ds.goto !== undefined) { S.step = +ds.goto; save(); paint(); return; }
     if (ds.step) { S.step = Math.max(0, Math.min(LAST, S.step + +ds.step)); save(); paint(); return; }
     // triple method
     if (ds.triplus) { const k = ds.triplus; S.tri[k]++; if (k === 'listen') S.listen.listened = true; save(true); const total = N[k]; if (S.tri[k] === total) toast(k === 'read' ? `أتممت القراءة ${timesWord(total)}` : `أتممت الاستماع ${timesWord(total)}`, 'gold'); return repaint(); }
     if (ds.triminus) { S.tri[ds.triminus] = Math.max(0, S.tri[ds.triminus] - 1); save(); return repaint(); }
+    if (ds.prayer) { S.tri.prCur = ds.prayer; S.tri.peek = []; save(); return repaint(); }
+    if (ds.prplus !== undefined || ds.prminus !== undefined) {
+      const cur = curPrayer(prayerProgress(S, N.prayer)), up = ds.prplus !== undefined;
+      S.tri.prCur = cur.k;
+      S.tri.pr[cur.k] = { n: Math.max(0, Math.min(N.prayer, cur.n + (up ? 1 : -1))), u: Date.now() };
+      S.tri.peek = [];
+      save(true);
+      const pr = prayerProgress(S, N.prayer);
+      if (up && pr.ok) toast(`أتممت ${timesWord(pr.total)}، ثبّتك الله`, 'gold');
+      else if (up && S.tri.pr[cur.k].n >= N.prayer) toast(`أتممت نصيب ${cur.label}. نلقاك مع ${nextPrayer(pr, cur.k).label}`, 'gold');
+      return repaint();
+    }
     if (ds.tripeek) { S.tri.peek.push(+ds.tripeek); save(); return repaint(); }
     if (ds.tricheck !== undefined) { S.tri.checking = true; save(); return paint(); }
     if (ds.triback !== undefined) { S.tri.checking = false; save(); return paint(); }
@@ -648,5 +700,5 @@ export async function render(root, params) {
   };
 
   paint();
-  return () => { clearInterval(timer); unsub(); player.stop(); if (!ended && state.kv.activeSession?.id === S.id) setKV('activeSession', S); };
+  return () => { clearInterval(timer); unsub(); unsubData(); player.stop(); if (!ended && state.kv.activeSession?.id === S.id) setKV('activeSession', S); };
 }

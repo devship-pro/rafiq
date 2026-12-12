@@ -15,7 +15,7 @@ export const AMOUNTS = [
 ];
 /** how a new passage is memorised */
 export const METHODS = [
-  { id: 'triple', label: 'الطريقة الثلاثية', short: 'استمع، اقرأ، سمّع', desc: 'صفحة من المصحف: استمع إليها من قارئ متقن، ثم اقرأها بالنظر، ثم سمّعها من ذاكرتك، وكل مرحلة بعدد مرات تحدده.' },
+  { id: 'triple', label: 'الطريقة الثلاثية', short: 'استمع، اقرأ، سمّع، ثبّت', desc: 'صفحة من المصحف: استمع إليها من قارئ متقن، ثم اقرأها بالنظر، ثم سمّعها من ذاكرتك، ثم كررها مع الصلوات الخمس قبل الانتقال إلى ما بعدها. كل مرحلة بعدد مرات تحدده.' },
   { id: 'guided', label: 'الجلسة الموجّهة', short: 'ثماني خطوات', desc: 'آية آية مع التفسير والمفردات، وإخفاء تدريجي، واختبار فهم، وتدبر.' },
 ];
 export const LEVELS = [
@@ -39,6 +39,14 @@ export const MANDATORY = [
   { k: 'teacher', label: 'عرض التلاوة على معلم', step: 2 },
 ];
 
+/** consolidation stage of the triple method: the page is recited from memory a set number of times with each prayer */
+export const PRAYERS = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+export function prayerProgress(S, each = settings().triple.prayer) {
+  const list = PRAYERS.map(([k, label]) => ({ k, label, n: Math.min(each, S?.tri?.pr?.[k]?.n || 0) }));
+  const done = list.reduce((a, x) => a + x.n, 0), total = each * PRAYERS.length;
+  return { each, list, done, total, ok: done >= total, left: list.filter((x) => x.n < each) };
+}
+
 export const DEFAULTS = {
   riwaya: 'hafs',
   startMode: 'amma', // mushaf | amma | custom
@@ -53,7 +61,7 @@ export const DEFAULTS = {
   mandatory: { prevReview: true, meaning: true, vocab: true, listening: true, memorizeAll: true, linking: true, quiz: false, reciteBlind: true, selfEval: true, reflection: false, teacher: false },
   reps: { look: 3, recall: 2 },
   method: 'guided',
-  triple: { listen: 3, read: 3, recite: 3 },
+  triple: { listen: 3, read: 3, recite: 3, prayer: 6 }, // prayer: recitations with each of the five prayers, 0 = off
   reciter: { hafs: 'Husary_Muallim_128kbps', warsh: 'warsh/warsh_Abdul_Basit_128kbps' },
   quranSize: 1,
   uiSize: 1,

@@ -4,7 +4,7 @@ import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../qura
 import { settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
 import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
-import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes , countWord } from '../ui.js';
+import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, countWord, timesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
 import { syncSection, syncClick } from './sync.js';
 
@@ -20,7 +20,8 @@ export async function render(root, params) {
   <div class="page-h"><div><h1>الإعدادات</h1><p>تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة.</p></div></div>
   ${section('method', 'طريقة الحفظ', 'layers', `
     <div class="stack" role="radiogroup" aria-label="طريقة الحفظ">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
-    ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', 'الاستماع إلى القارئ'], ['read', 'القراءة بالنظر'], ['recite', 'التسميع دون نظر']].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="أكثر">${icon('plus')}</button></div></div>`).join('')}</div>
+    ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', 'الاستماع إلى القارئ'], ['read', 'القراءة بالنظر'], ['recite', 'التسميع دون نظر'], ['prayer', 'التسميع مع كل صلاة']].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="أكثر">${icon('plus')}</button></div></div>`).join('')}</div>
+      <p class="small mt-s">${st.triple.prayer ? `لا تُفتح الصفحة التالية حتى تسمّع الصفحة دون نظر ${timesWord(st.triple.prayer * 5)}: ${num(st.triple.prayer)} مع كل صلاة من الصلوات الخمس.` : 'التثبيت مع الصلوات متوقف؛ تنتقل إلى الصفحة التالية بعد التسميع مباشرة.'}</p>
       <p class="tiny muted mt-s">عدد المرات في كل مرحلة. المقدار المناسب لهذه الطريقة «صفحة المصحف»، ويمكنك تغييره من خطة الحفظ.</p>` : ''}
     <p class="tiny muted mt-s">تُطبَّق الطريقة على الجلسة القادمة؛ والجلسة التي بدأتها تكمل بطريقتها.</p>`)}
   ${section('plan', 'خطة الحفظ', 'target', `
@@ -103,7 +104,7 @@ export async function render(root, params) {
       if (ds.method === 'triple' && st.amount.kind !== 'page') { await set({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); toast('صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ'); return; }
       return set({ method: ds.method });
     }
-    if (ds.tri) { const [k, d] = ds.tri.split(':'); return set({ triple: { ...st.triple, [k]: Math.max(1, Math.min(10, st.triple[k] + +d)) } }); }
+    if (ds.tri) { const [k, d] = ds.tri.split(':'); return set({ triple: { ...st.triple, [k]: Math.max(k === 'prayer' ? 0 : 1, Math.min(10, st.triple[k] + +d)) } }); }
     if (ds.rep) { const [k, d] = ds.rep.split(':'); return set({ reps: { ...st.reps, [k]: Math.max(1, Math.min(20, st.reps[k] + +d)) } }); }
     if (ds.resetint !== undefined) return set({ intervals: [...DEFAULT_INTERVALS] });
     if (ds.addprior !== undefined) return priorSheet();
