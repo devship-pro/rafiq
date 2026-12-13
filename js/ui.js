@@ -115,7 +115,7 @@ export function minutes(n) {
   if (n <= 10) return `${num(n)} دقائق`;
   if (n < 60) return `${num(n)} دقيقة`;
   const h = Math.floor(n / 60), m = n % 60;
-  return `${h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : num(h) + ' ساعات'}${m === 30 ? ' ونصف' : m === 15 ? ' وربع' : m ? ' و' + minutes(m) : ''}`;
+  return `${countWord(h, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')}${m === 30 ? ' ونصف' : m === 15 ? ' وربع' : m ? ' و' + minutes(m) : ''}`;
 }
 export function daysWord(n) {
   if (n === 0) return 'اليوم';

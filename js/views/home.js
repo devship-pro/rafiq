@@ -56,7 +56,7 @@ export async function render(root) {
     const pr = active?.method === 'triple' && st.triple.prayer && active.tri?.attempts.length >= st.triple.recite ? prayerProgress(active) : null;
     if (pr && !pr.ok) return `<p class="kicker">التثبيت مع الصلوات</p>${range}
       <div class="row wrap gap-s mt-s">${pr.list.map((x) => `<span class="pill ${x.n >= pr.each ? 'teal' : ''}">${x.label} ${num(x.n)}/${num(pr.each)}</span>`).join('')}</div>
-      <p class="small muted mt-s">سمّعتها ${num(pr.done)} من ${num(pr.total)}. تُفتح الصفحة التالية عند إتمامها.</p>
+      <p class="small muted mt-s">سمّعتها ${num(pr.done)} من ${num(pr.total)}. تنتقل إلى ما بعدها عند إتمامها.</p>
       <div class="mt"><a class="btn primary big" href="#/session">${icon('repeat')} سمّعها الآن</a></div>`;
     if (active || assign.resume) return `<p class="kicker">جلسة لم تكتمل</p>${range}${meta}<div class="mt"><a class="btn primary big" href="#/session">${icon('play')} أكمل الجلسة</a></div><p class="tiny muted mt-s">حُفظ تقدّمك تلقائياً.</p>`;
     if (st.paused) return `<p class="kicker">ماذا سأحفظ اليوم؟</p><h2 class="mt-s">الحفظ الجديد متوقف مؤقتاً</h2><p class="muted small mt-s">تستمر المراجعات كالمعتاد. التالي حين تستأنف: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}.</p><div class="mt"><button class="btn teal" data-act="resume">استأنف الحفظ الجديد</button></div>`;

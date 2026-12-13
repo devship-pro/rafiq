@@ -276,6 +276,7 @@ input[type=checkbox]{accent-color:var(--gold)}
 @media (min-width:900px){.sess-top{margin:-34px -36px 18px;padding:18px 36px 12px}}
 .sess-title{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .sess-title .grow b{font-weight:500}
+.amount-chip{margin-bottom:10px;min-height:36px;padding:5px 12px;font-size:.86rem;display:inline-flex;align-items:center;gap:6px}
 .step-card{min-height:52vh}
 .step-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
 .step-head .n{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--goldbg);color:var(--gold);font-weight:600}
@@ -367,7 +368,7 @@ html.offline .offline-pill{display:inline-flex}
 /* motion settings */
 html.motion-none *,html.motion-none *::before,html.motion-none *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-@media (max-width:420px){main{padding-inline:12px}.card{padding:15px}.q{font-size:calc(1.55rem * var(--qsize))}.hello h1{font-size:1.35rem}.seg button{padding:7px 10px;font-size:.85rem}}
+@media (max-width:420px){main{padding-inline:12px}.sess-top{margin-inline:-12px;padding-inline:12px}.card{padding:15px}.q{font-size:calc(1.55rem * var(--qsize))}.hello h1{font-size:1.35rem}.seg button{padding:7px 10px;font-size:.85rem}}
 
 /* sync */
 .pair{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}

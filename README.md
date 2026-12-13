@@ -19,6 +19,10 @@ Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). 
   Listening, reading and reciting default to 3 times and the prayers to 6 each; you can change them all (0 turns the prayer stage off). The previous passage is still reviewed first if that requirement is on.
 - **الجلسة الموجّهة (guided):** the 8-step verse-by-verse session: meaning, vocabulary, gradual hiding, comprehension and reflection.
 
+## Amount of one passage
+
+Inside a session, **المقدار … غيّره** sets how much of this surah to memorise now: a few ayat, part of a page, a mushaf page, the whole surah, or up to a chosen ayah. It changes this passage only. A larger range restarts its counts, because the earlier repetitions did not cover the added ayat; a smaller one keeps them.
+
 ## Illustrated memory maps
 
 Open **خريطة المعاني** from the daily assignment, either session method, a review or the Mushaf reader. In the reader, select a page in the current surah or tap a verse and choose **خريطة معنى الآية**. A session always uses its assigned range, even if it starts mid-page.

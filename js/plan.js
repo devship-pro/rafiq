@@ -157,13 +157,21 @@ export function nextPosition(st = settings()) {
   return null;
 }
 
-/** contiguous uncovered range starting at (s,a) sized by the amount */
-export async function rangeFrom(riwaya, s, a, amount) {
+/** contiguous uncovered range starting at (s,a) sized by the amount. own: the passage being resized; its verses count as free */
+export async function rangeFrom(riwaya, s, a, amount, own) {
   const verses = await loadSurah(riwaya, s);
   const cov = coverage(riwaya).get(s);
   const n = verses.length;
   let a2 = a;
-  const free = (x) => x <= n && !(cov?.[x - 1]);
+  const free = (x) => x <= n && (!(cov?.[x - 1]) || (!!own && x >= own.a1 && x <= own.a2));
+  if (amount.kind === 'surah' || amount.kind === 'to') {
+    // the whole surah (with the verses before this one, if none of them is memorised yet), or up to a chosen verse
+    const end = amount.kind === 'to' ? amount.n : n;
+    if (amount.kind === 'surah') while (a > 1 && free(a - 1)) a--;
+    a2 = a;
+    while (a2 < end && free(a2 + 1)) a2++;
+    return { s, a1: a, a2, lines: linesOf(verses, a, a2) };
+  }
   if (amount.kind === 'ayat') {
     while (a2 - a + 1 < amount.n && free(a2 + 1)) a2++;
   } else if (amount.kind === 'page') {
