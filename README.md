@@ -94,7 +94,7 @@ The API key is public by design; the rules protect the data (documents can be re
 - **Tafsir:** التفسير الميسر (King Fahd Complex), via api.alquran.cloud, keyed to Hafs numbering. In Warsh, tafsir is shown through a word-aligned Warsh→Hafs verse map, labelled "(بترقيم حفص …)" where numbering differs.
 - **Surah metadata** (Meccan/Medinan, hizb quarters, sajdas): api.alquran.cloud `quran-uthmani`.
 - **QR codes:** qrcode-generator by Kazuhiko Arase (MIT), vendored in `js/vendor/qrcode.js`.
-- **Audio:** everyayah.com verse-by-verse recitations. Warsh: Abdul Basit (Warsh numbering); Ibrahim Al-Dosary and Yassin Al-Jazaery (Hafs-numbered files, played through the verse map).
+- **Audio:** continuous full-surah recordings, so nothing is cut between verses. Warsh: mp3quran.net (Al-Kazabri, Al-Kouchi, Al-Husary, Yassin, Al-Dosari) and quranicaudio.com (Abdul Basit). Hafs: mp3quran.net and quran.com. Verse positions are in `data/audio/*.json` (`surahs[s-1] = [first frame byte, bytes per second, [start, length, gap, length…] in 10 ms, own url?]`), built from the mp3quran.net and quran.com timing APIs and checked against each narration's own verse count. These files are cached for good by the service worker: give a changed file a new name. everyayah.com verse files are only the fallback.
 
 ## Honest limits
 - The app does **not** verify pronunciation or tajweed. Listening and self-grading are no substitute for reciting to a qualified teacher (there is a "teacher check" record for that).

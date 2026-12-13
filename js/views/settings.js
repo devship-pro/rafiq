@@ -55,7 +55,7 @@ export async function render(root, params) {
     </div>`, 'لا يُتاح زر «الانتقال إلى المحفوظ التالي» إلا بعد إتمام المتطلبات المفعّلة.')}
   ${section('audio', 'الصوت', 'headphones', `
     <label class="field"><span>القارئ (${RIWAYA[st.riwaya]})</span><select data-reciter>${RECITERS[st.riwaya].map((r) => `<option value="${r.id}" ${st.reciter[st.riwaya] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-    <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || 'تلاوات آية بآية من موقع everyayah.com.')} يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة.</p>`)}
+    <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || 'تلاوة متصلة للسورة كاملة دون تقطيع بين الآيات.')} يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة.</p>`)}
   ${section('look', 'المظهر والحركة', 'moon', `
     <label class="field"><span>حجم خط المصحف</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
     <p class="q sm center mt-s" data-qpreview>${esc((await loadSurah(st.riwaya, 1))[st.riwaya === 'hafs' ? 1 : 0].t)}</p>

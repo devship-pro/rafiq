@@ -1,18 +1,23 @@
-// Verse-by-verse recitation audio from everyayah.com (needs internet unless downloaded for offline).
-import { loadSurah } from './quran.js';
+// Recitation audio. Passages and whole surahs play from one continuous full-surah recording, located by verse
+// timings (data/audio), so nothing is cut between verses. The older verse-by-verse files from everyayah.com are the fallback.
+import { loadSurah, loadTimings } from './quran.js';
 
+// id: verse files on everyayah.com (`only`: no verse files) · full: timings file of the continuous recording
 export const RECITERS = {
   hafs: [
-    { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري — المعلّم', note: 'تلاوة تعليمية بطيئة، مناسبة للحفظ' },
-    { id: 'Husary_128kbps', name: 'محمود خليل الحصري — مرتّل' },
-    { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي — مرتّل' },
-    { id: 'Abdul_Basit_Murattal_192kbps', name: 'عبد الباسط عبد الصمد — مرتّل' },
-    { id: 'Alafasy_128kbps', name: 'مشاري راشد العفاسي' },
+    { id: 'Husary_Muallim_128kbps', full: 'hafs-husary-muallim', name: 'محمود خليل الحصري — المعلّم', note: 'تلاوة تعليمية بطيئة، مناسبة للحفظ' },
+    { id: 'Husary_128kbps', full: 'hafs-husary', name: 'محمود خليل الحصري — مرتّل' },
+    { id: 'Minshawy_Murattal_128kbps', full: 'hafs-minshawi', name: 'محمد صديق المنشاوي — مرتّل' },
+    { id: 'Abdul_Basit_Murattal_192kbps', full: 'hafs-abdulbasit', name: 'عبد الباسط عبد الصمد — مرتّل' },
+    { id: 'Alafasy_128kbps', full: 'hafs-alafasy', name: 'مشاري راشد العفاسي' },
   ],
   warsh: [
-    { id: 'warsh/warsh_Abdul_Basit_128kbps', name: 'عبد الباسط عبد الصمد — رواية ورش', note: 'مقسّمة على العدّ المدني الموافق لنص ورش' },
-    { id: 'warsh/warsh_ibrahim_aldosary_128kbps', name: 'إبراهيم الدوسري — رواية ورش', note: 'ملفاته مقسّمة على العدّ الكوفي؛ قد يُسمع معها جزء من آية مجاورة', mapped: true },
-    { id: 'warsh/warsh_yassin_al_jazaery_64kbps', name: 'ياسين الجزائري — رواية ورش', note: 'ملفاته مقسّمة على العدّ الكوفي؛ قد يُسمع معها جزء من آية مجاورة', mapped: true },
+    { id: 'warsh/warsh_Abdul_Basit_128kbps', full: 'warsh-abdulbasit', name: 'عبد الباسط عبد الصمد — رواية ورش' },
+    { id: 'full/warsh-kazabri', full: 'warsh-kazabri', only: true, name: 'عمر القزابري — رواية ورش' },
+    { id: 'full/warsh-kouchi', full: 'warsh-kouchi', only: true, name: 'العيون الكوشي — رواية ورش' },
+    { id: 'full/warsh-husary', full: 'warsh-husary', only: true, name: 'محمود خليل الحصري — رواية ورش', note: 'تسجيل قديم، جودة صوته أقل من غيره' },
+    { id: 'warsh/warsh_yassin_al_jazaery_64kbps', full: 'warsh-yassin', name: 'ياسين الجزائري — رواية ورش', mapped: true },
+    { id: 'warsh/warsh_ibrahim_aldosary_128kbps', full: 'warsh-dosari', name: 'إبراهيم الدوسري — رواية ورش', note: 'جودة صوت هذا التسجيل أقل من غيره', mapped: true },
   ],
 };
 export const reciterOf = (riwaya, id) => RECITERS[riwaya].find((r) => r.id === id) || RECITERS[riwaya][0];
@@ -41,29 +46,65 @@ async function srcFor(u) {
   return u;
 }
 
+// ---------- continuous recordings ----------
+const PAD = 0.1; // seconds before a verse: lets the decoder settle and keeps the first letter whole
+/** {url, first, bps, v: [[start,end] in seconds]} of a surah in a continuous recording */
+async function fullOf(rec, s) {
+  const d = await loadTimings(rec.full);
+  const [first, bps, deltas, own] = d.surahs[s - 1];
+  const v = []; let t = 0;
+  for (let i = 0; i < deltas.length; i += 2) { const a = t + deltas[i], b = a + deltas[i + 1]; v.push([a / 100, b / 100]); t = b; }
+  return { url: own || `${d.base}${String(s).padStart(d.pad, '0')}.mp3`, first, bps, v };
+}
+/** where a range begins and ends; from verse 1 it includes the opening (isti'adha and basmala) */
+const rangeStart = (f, a) => (a === 1 ? 0 : Math.max(0, f.v[a - 1][0] - PAD));
+const rangeEnd = (f, a) => (a === f.v.length ? f.v[a - 1][1] + 1 : Math.min(f.v[a - 1][1] + PAD, f.v[a][0]));
+
+const sliceKey = (rec, s, a1, a2) => `https://audio.rafiq.invalid/${rec.full}/${s}/${a1}-${a2}`;
+/** a saved part of the recording that contains the range */
+async function savedSlice(rec, s, a1, a2) {
+  try {
+    const c = await caches.open(AUDIO_CACHE), head = sliceKey(rec, s, '', '').slice(0, -1);
+    for (const k of await c.keys()) {
+      if (!k.url.startsWith(head)) continue;
+      const [x, y] = k.url.slice(head.length).split('-').map(Number);
+      if (x <= a1 && y >= a2) return { a1: x, blob: await (await c.match(k)).blob() };
+    }
+  } catch { /* no cache api */ }
+  return null;
+}
+/** only the bytes of the range (the recordings have a constant bitrate) */
+async function fetchSlice(f, a1, a2, onProgress) {
+  const from = Math.floor(f.first + rangeStart(f, a1) * f.bps), to = Math.ceil(f.first + rangeEnd(f, a2) * f.bps);
+  const r = await fetch(f.url, { headers: { Range: `bytes=${from}-${to}` } });
+  if (r.status !== 206) { r.body?.cancel(); throw new Error('net'); }
+  if (!onProgress || !r.body) return r.blob();
+  const parts = [], rd = r.body.getReader(); let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(1, got / (to - from + 1))); }
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+
 export async function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
   const rec = reciterOf(riwaya, reciterId);
-  const verses = []; for (let a = a1; a <= a2; a++) verses.push(a);
-  const items = await filesFor(riwaya, rec, s, verses);
-  const urls = [...new Set(items.flatMap((i) => i.files).map((n) => url(rec.id, s, n)))];
+  const f = await fullOf(rec, s);
+  const blob = await fetchSlice(f, a1, a2, onProgress || (() => {}));
   const c = await caches.open(AUDIO_CACHE);
-  let done = 0;
-  for (const u of urls) {
-    if (!(await c.match(u))) { const r = await fetch(u, { mode: 'cors' }); if (!r.ok) throw new Error('net'); await c.put(u, r); }
-    onProgress?.(++done / urls.length);
-  }
-  return urls.length;
+  await c.put(sliceKey(rec, s, a1, a2), new Response(blob, { headers: { 'content-type': 'audio/mpeg' } }));
 }
-export async function isPassageCached(riwaya, reciterId, s, a1, a2) {
+const verseList = (a1, a2) => Array.from({ length: a2 - a1 + 1 }, (_, i) => a1 + i);
+async function versesCached(riwaya, rec, s, verses) {
+  if (rec.only) return false;
   try {
-    const rec = reciterOf(riwaya, reciterId);
-    const verses = []; for (let a = a1; a <= a2; a++) verses.push(a);
-    const items = await filesFor(riwaya, rec, s, verses);
     const c = await caches.open(AUDIO_CACHE);
-    for (const n of items.flatMap((i) => i.files)) if (!(await c.match(url(rec.id, s, n)))) return false;
+    for (const n of (await filesFor(riwaya, rec, s, verses)).flatMap((i) => i.files)) if (!(await c.match(url(rec.id, s, n)))) return false;
     return true;
   } catch { return false; }
 }
+export async function isPassageCached(riwaya, reciterId, s, a1, a2) {
+  const rec = reciterOf(riwaya, reciterId);
+  return !!(await savedSlice(rec, s, a1, a2)) || versesCached(riwaya, rec, s, verseList(a1, a2));
+}
+const SHORT = 45; // seconds: short ranges are fetched whole, longer ones are streamed
 
 class Player {
   constructor() {
@@ -72,10 +113,12 @@ class Player {
     this.state = 'idle';
     this.subs = new Set();
     this.cur = null; // {a, i}
-    this.el.addEventListener('ended', () => this.#next());
-    this.el.addEventListener('error', () => { if (this.state !== 'idle') this.#set('error'); });
-    this.el.addEventListener('playing', () => this.#set('playing'));
-    this.el.addEventListener('waiting', () => this.#set('loading'));
+    this.el.addEventListener('ended', () => (this.full ? this.#segEnd() : this.#next()));
+    this.el.addEventListener('error', () => { if (this.state === 'idle') return; if (this.full && this.#toVerses()) return; this.#set(navigator.onLine ? 'error' : 'offline'); });
+    this.el.addEventListener('timeupdate', () => this.#tick());
+    this.el.addEventListener('seeked', () => this.#tick());
+    this.el.addEventListener('playing', () => { if (this.full || this.items) this.#set('playing'); });
+    this.el.addEventListener('waiting', () => { if ((this.full || this.items) && this.state !== 'paused') this.#set('loading'); });
   }
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
   #set(st) { this.state = st; this.subs.forEach((f) => f(this)); }
@@ -83,11 +126,83 @@ class Player {
     this.stop(true);
     const rec = reciterOf(riwaya, reciter);
     this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, onEnd, onLoop };
-    this.items = await filesFor(riwaya, rec, s, verses);
+    this.opts.riwaya = riwaya; this.opts.verses = verses;
+    const token = this.token = Symbol('run');
     this.pos = { item: 0, file: 0, each: 1, all: 1 };
-    this.token = Symbol('run');
     this.#set('loading');
+    if (await this.#openFull(token) || token !== this.token) return;
+    const items = await filesFor(riwaya, rec, s, verses);
+    if (token !== this.token) return;
+    if (rec.only) return this.#set(navigator.onLine ? 'error' : 'offline');
+    this.items = items;
     this.#load();
+  }
+  // ----- one continuous recording: the passage is a list of segments inside a single file -----
+  async #openFull(token) {
+    const { s, rec, verses, riwaya, repeatEach } = this.opts;
+    const a1 = verses[0], a2 = verses[verses.length - 1];
+    let f; try { f = await fullOf(rec, s); } catch { return false; }
+    const saved = await savedSlice(rec, s, a1, a2);
+    if (token !== this.token) return false;
+    // offline with only the older verse files saved
+    if (!saved && !navigator.onLine && await versesCached(riwaya, rec, s, verses)) return false;
+    let src = f.url, base = 0;
+    if (saved) { src = URL.createObjectURL(saved.blob); base = rangeStart(f, saved.a1); }
+    else if (rangeEnd(f, a2) - rangeStart(f, a1) <= SHORT) {
+      try { const b = await fetchSlice(f, a1, a2); src = URL.createObjectURL(b); base = rangeStart(f, a1); } catch { /* stream it instead */ }
+    }
+    if (token !== this.token) { if (src.startsWith('blob:')) URL.revokeObjectURL(src); return false; }
+    const one = (x, y) => ({ a1: x, a2: y, t0: (x === y ? Math.max(0, f.v[x - 1][0] - PAD) : rangeStart(f, x)) - base, t1: rangeEnd(f, y) - base });
+    this.full = { f, base, segs: repeatEach > 1 || verses.length === 1 ? verses.map((a) => one(a, a)) : [one(a1, a2)], end: false };
+    this.cur = { a: a1, item: 0, each: 1, all: 1 };
+    const el = this.el, at = this.full.segs[0].t0;
+    el.src = src;
+    el.playbackRate = this.opts.rate;
+    if (at > 0.05) { if (el.readyState >= 1) el.currentTime = at; else el.addEventListener('loadedmetadata', () => { if (token === this.token && this.full) el.currentTime = at; }, { once: true }); }
+    this.#start(token);
+    this.subs.forEach((g) => g(this));
+    return true;
+  }
+  // unreachable files are handled by the 'error' event; here only a browser that refuses to start sound by itself
+  #start(token) { this.el.play().catch((e) => { if (token === this.token && e.name === 'NotAllowedError') this.#set('paused'); }); }
+  /** the continuous recording cannot be reached: carry on from this verse with the verse files */
+  #toVerses() {
+    const { rec, riwaya, s, verses } = this.opts;
+    const from = Math.max(0, verses.indexOf(this.cur?.a));
+    clearTimeout(this.timer); this.full = null;
+    if (rec.only || !navigator.onLine) return false;
+    const token = this.token;
+    filesFor(riwaya, rec, s, verses).then((items) => { if (token !== this.token) return; this.items = items; this.pos.item = from; this.pos.file = 0; this.#load(); }).catch(() => this.#set('error'));
+    return true;
+  }
+  #tick() {
+    const F = this.full; if (!F || this.el.seeking || !this.el.currentSrc) return;
+    const t = this.el.currentTime, seg = F.segs[this.pos.item];
+    if (t < seg.t0 - 1) return; // still moving to the start of the passage
+    clearTimeout(this.timer);
+    const left = (seg.t1 - t) / (this.el.playbackRate || 1);
+    if (left <= 0.02) return this.#segEnd();
+    let a = seg.a1; while (a < seg.a2 && F.f.v[a][0] - F.base <= t + 0.05) a++;
+    if (a !== this.cur.a) { this.cur = { a, item: this.pos.item, each: this.pos.each, all: this.pos.all }; this.subs.forEach((f) => f(this)); }
+    // between the sparse timeupdate events, stop exactly at the end of the segment
+    if (left < 0.4 && !this.el.paused) this.timer = setTimeout(() => this.#tick(), left * 1000);
+  }
+  #segEnd() {
+    const F = this.full, p = this.pos, o = this.opts; if (!F) return;
+    clearTimeout(this.timer);
+    if (p.each < o.repeatEach) p.each++;
+    else {
+      p.each = 1;
+      if (p.item + 1 < F.segs.length) p.item++;
+      else if (p.all < o.repeatAll) { o.onLoop?.(p.all); if (this.full !== F) return; p.all++; p.item = 0; }
+      else return this.#finish();
+    }
+    const seg = F.segs[p.item];
+    this.cur = { a: seg.a1, item: p.item, each: p.each, all: p.all };
+    const gap = seg.t0 - this.el.currentTime;
+    if (this.el.ended || gap < -0.25 || gap > 1.5) this.el.currentTime = seg.t0; // otherwise the recording simply flows on
+    if (this.el.paused) this.#start(this.token);
+    this.subs.forEach((f) => f(this));
   }
   async #load() {
     const token = this.token;
@@ -120,7 +235,7 @@ class Player {
   toggle() { this.state === 'paused' ? this.resume() : this.pause(); }
   setRate(r) { if (this.opts) this.opts.rate = r; this.el.playbackRate = r; }
   stop(silent) {
-    this.token = null;
+    this.token = null; this.full = null; clearTimeout(this.timer);
     this.el.pause();
     if (this.el.src.startsWith('blob:')) URL.revokeObjectURL(this.el.src);
     this.el.removeAttribute('src');

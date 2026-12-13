@@ -1,5 +1,5 @@
 // Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `rafiq-shell-${VERSION}`;
 const DATA = 'rafiq-data-v1';
 const FILES = [
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // audio etc. go straight to the network
   // verified Quran data never changes for a given build: cache first
-  if (/\/data\/(hafs|warsh|tafsir)\//.test(url.pathname)) {
+  if (/\/data\/(hafs|warsh|tafsir|audio)\//.test(url.pathname)) {
     e.respondWith(caches.open(DATA).then(async (c) => {
       const hit = (await c.match(e.request)) || (await caches.match(e.request));
       if (hit) return hit;

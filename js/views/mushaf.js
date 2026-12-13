@@ -90,6 +90,8 @@ async function reader(root, s, focusA) {
   const basmala = s !== 9 && !(s === 1 && st.riwaya === 'hafs');
   const pg = st.riwaya === 'warsh' ? info.w.p : info.h.p;
 
+  const listenLabel = () => (player.state === 'loading' ? `${icon('headphones')} جارٍ التحميل…` : player.state === 'playing' ? `${icon('pause')} إيقاف مؤقت` : player.state === 'paused' ? `${icon('play')} متابعة` : `${icon('headphones')} استمع إلى السورة`);
+  const playFrom = (a) => player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: Array.from({ length: verses.length - a + 1 }, (_, i) => a + i) });
   function paint() {
     const cls = (a) => `vs s${verseStatus(s, a, st.riwaya)} ${isBm(s, a) ? 'bm' : ''}`;
     root.innerHTML = `
@@ -97,7 +99,7 @@ async function reader(root, s, focusA) {
         <div class="row gap-s">${s > 1 ? `<a class="icon-btn" href="#/mushaf/${s - 1}" aria-label="السورة السابقة">${icon('chevR')}</a>` : ''}${s < 114 ? `<a class="icon-btn" href="#/mushaf/${s + 1}" aria-label="السورة التالية">${icon('chevL')}</a>` : ''}</div></div>
       <div class="surah-head"><h2>سورة ${esc(surahName(s))}</h2></div>
       <div class="row between wrap gap mb"><p class="small muted">${info.type} · ${versesWord(verses.length)} · الصفحات ${num(pg[0])}${pg[1] !== pg[0] ? '–' + num(pg[1]) : ''} · الجزء ${num(juzOf(st.riwaya, s, 1))}</p>
-        <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} خريطة المعاني</button>${workshopButton(true)}<button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${icon(player.state === 'playing' ? 'pause' : 'headphones')} استمع</button></div></div>
+        <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} خريطة المعاني</button>${workshopButton(true)}<button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${listenLabel()}</button></div></div>
       ${showTafsir ? `<p class="src mb">${TAFSIR_SRC}</p><div class="stack">${groups.map((g) => `<div class="verse-card">${g.verses.map((a) => `<span id="v-${a}" class="${cls(a)} q sm" data-v="${a}" role="button" tabindex="0">${verseHTML(verses[a - 1].t, a)}</span>`).join(' ')}<div class="mt-s">${tafsirHTML(g, st.riwaya)}</div></div>`).join('')}</div>`
         : `<div class="mushaf">${basmala ? '<p class="basmala" style="font-family:Amiri,serif" aria-label="بسم الله الرحمن الرحيم">﷽</p>' : ''}<p class="q">${verses.map((v, i) => `<span id="v-${i + 1}" class="${cls(i + 1)}" data-v="${i + 1}" role="button" tabindex="0">${esc(v.t)} ${mark(i + 1)}</span>`).join(' ')}</p></div>`}
       <div class="row wrap gap mt small muted">${STATUS.slice(1).map((x) => `<span class="row gap-s"><span class="dot-s st-${x.k}"></span>${x.label}</span>`).join('')}</div>`;
@@ -113,6 +115,7 @@ async function reader(root, s, focusA) {
       <div data-taf class="mt"><p class="small muted">جارٍ تحميل التفسير…</p></div>
       <div class="row wrap gap-s mt">
         <button class="btn sm teal" data-play>${icon('headphones')} استمع</button>
+        ${a < verses.length ? `<button class="btn sm ghost" data-playfrom>${icon('play')} استمع من هنا</button>` : ''}
         <button class="btn sm ghost" data-map>${icon('map')} خريطة الصفحة</button>${workshopButton(true)}
         <button class="btn sm ghost" data-bm>${icon('bookmark')} ${isBm(s, a) ? 'أزل العلامة' : 'علامة'}</button>
         <button class="btn sm ghost" data-note>${icon('pen')} ملاحظة</button>
@@ -128,6 +131,7 @@ async function reader(root, s, focusA) {
           if ('workshop' in b.dataset) { close(); return practice(a); }
           if ('map' in b.dataset) { close(); return showMap(a); }
           if (b.dataset.play !== undefined) player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: [a] });
+          if (b.dataset.playfrom !== undefined) { close(); playFrom(a); }
           if (b.dataset.bm !== undefined) { await toggleBm(s, a); close(); paint(); }
           if (b.dataset.note !== undefined) { close(); noteSheet(a); }
           if (b.dataset.memo !== undefined) { close(); go(`#/session/from/${s}/${a}`); }
@@ -198,7 +202,12 @@ async function reader(root, s, focusA) {
   paint();
   if (focusA) setTimeout(() => { const el = root.querySelector('#v-' + focusA); el?.scrollIntoView({ block: 'center' }); el?.classList.add('sel'); setTimeout(() => el?.classList.remove('sel'), 2500); }, 50);
 
+  let heard = player.state;
   const unsub = player.subscribe(() => {
+    const pb = root.querySelector('[data-playsurah]'); if (pb && heard !== player.state) pb.innerHTML = listenLabel();
+    if (heard !== player.state && player.state === 'error') toast('تعذّر تشغيل الصوت. تحقق من الاتصال بالإنترنت.');
+    if (heard !== player.state && player.state === 'offline') toast('أنت دون اتصال والصوت غير محفوظ على الجهاز.');
+    heard = player.state;
     root.querySelectorAll('.vs.sel').forEach((x) => x.classList.remove('sel'));
     if (player.cur) root.querySelector('#v-' + player.cur.a)?.classList.add('sel');
   });
@@ -207,11 +216,10 @@ async function reader(root, s, focusA) {
     if (e.target.closest('[data-map]')) return showMap(focusA || 1);
     if (e.target.closest('[data-taf]')) { showTafsir = !showTafsir; return go(location.hash); }
     if (e.target.closest('[data-playsurah]')) {
-      if (player.state === 'playing') return player.pause();
+      if (player.state === 'playing' || player.state === 'loading') return player.pause();
       if (player.state === 'paused') return player.resume();
       const from = +(root.querySelector('.vs.sel')?.dataset.v || 1);
-      const vs = []; for (let a = from; a <= verses.length; a++) vs.push(a);
-      return player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: vs });
+      return playFrom(from);
     }
     const v = e.target.closest('[data-v]');
     if (v && !e.target.closest('.qw.hid')) verseSheet(+v.dataset.v);
