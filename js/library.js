@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 // Plays the downloaded parts one after another, on any page and with the screen off.
 // Everything comes from the device. The next part is made ready in advance, so moving on needs no waiting
 // (a locked phone does not let a page start sound again after a pause of its own).
@@ -57,7 +58,7 @@ class Library {
   }
   #start() {
     const it = this.cur, run = this.run;
-    takeSound(this, { title: `سورة ${surahName(it.s)} ${it.a1 === it.a2 ? it.a1 : `${it.a1}–${it.a2}`}`, artist: it.rec.name.split(' — ')[0], album: RIWAYA[it.riwaya] },
+    takeSound(this, { title: `${tr("سورة")} ${surahName(it.s)} ${it.a1 === it.a2 ? it.a1 : `${it.a1}–${it.a2}`}`, artist: it.rec.name.split(' — ')[0], album: RIWAYA[it.riwaya] },
       { play: () => this.resume(), pause: () => this.pause(), next: () => this.next(), prev: () => this.prev(), seek: (t) => this.seek(t) });
     this.el.play().catch((e) => { if (run === this.run && e.name !== 'AbortError') this.#set(e.name === 'NotAllowedError' ? 'paused' : 'error'); });
   }

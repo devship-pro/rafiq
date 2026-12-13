@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 // Recitation audio. Passages and whole surahs play from one continuous full-surah recording, located by verse
 // timings (data/audio), so nothing is cut between verses. The older verse-by-verse files from everyayah.com are the fallback.
 import { loadSurah, loadTimings, surahName, RIWAYA } from './quran.js';
@@ -7,19 +8,19 @@ import { takeSound, soundState, dropSound } from './media.js';
 // id: verse files on everyayah.com (`only`: no verse files) · full: timings file of the continuous recording
 export const RECITERS = {
   hafs: [
-    { id: 'Husary_Muallim_128kbps', full: 'hafs-husary-muallim', name: 'محمود خليل الحصري — المعلّم', note: 'تلاوة تعليمية بطيئة، مناسبة للحفظ' },
-    { id: 'Husary_128kbps', full: 'hafs-husary', name: 'محمود خليل الحصري — مرتّل' },
-    { id: 'Minshawy_Murattal_128kbps', full: 'hafs-minshawi', name: 'محمد صديق المنشاوي — مرتّل' },
-    { id: 'Abdul_Basit_Murattal_192kbps', full: 'hafs-abdulbasit', name: 'عبد الباسط عبد الصمد — مرتّل' },
-    { id: 'Alafasy_128kbps', full: 'hafs-alafasy', name: 'مشاري راشد العفاسي' },
+    { id: 'Husary_Muallim_128kbps', full: 'hafs-husary-muallim', name: tr("محمود خليل الحصري — المعلّم"), note: tr("تلاوة تعليمية بطيئة، مناسبة للحفظ") },
+    { id: 'Husary_128kbps', full: 'hafs-husary', name: tr("محمود خليل الحصري — مرتّل") },
+    { id: 'Minshawy_Murattal_128kbps', full: 'hafs-minshawi', name: tr("محمد صديق المنشاوي — مرتّل") },
+    { id: 'Abdul_Basit_Murattal_192kbps', full: 'hafs-abdulbasit', name: tr("عبد الباسط عبد الصمد — مرتّل") },
+    { id: 'Alafasy_128kbps', full: 'hafs-alafasy', name: tr("مشاري راشد العفاسي") },
   ],
   warsh: [
-    { id: 'warsh/warsh_Abdul_Basit_128kbps', full: 'warsh-abdulbasit', name: 'عبد الباسط عبد الصمد — رواية ورش' },
-    { id: 'full/warsh-kazabri', full: 'warsh-kazabri', only: true, name: 'عمر القزابري — رواية ورش' },
-    { id: 'full/warsh-kouchi', full: 'warsh-kouchi', only: true, name: 'العيون الكوشي — رواية ورش' },
-    { id: 'full/warsh-husary', full: 'warsh-husary', only: true, name: 'محمود خليل الحصري — رواية ورش', note: 'تسجيل قديم، جودة صوته أقل من غيره' },
-    { id: 'warsh/warsh_yassin_al_jazaery_64kbps', full: 'warsh-yassin', name: 'ياسين الجزائري — رواية ورش', mapped: true },
-    { id: 'warsh/warsh_ibrahim_aldosary_128kbps', full: 'warsh-dosari', name: 'إبراهيم الدوسري — رواية ورش', note: 'جودة صوت هذا التسجيل أقل من غيره', mapped: true },
+    { id: 'warsh/warsh_Abdul_Basit_128kbps', full: 'warsh-abdulbasit', name: tr("عبد الباسط عبد الصمد — رواية ورش") },
+    { id: 'full/warsh-kazabri', full: 'warsh-kazabri', only: true, name: tr("عمر القزابري — رواية ورش") },
+    { id: 'full/warsh-kouchi', full: 'warsh-kouchi', only: true, name: tr("العيون الكوشي — رواية ورش") },
+    { id: 'full/warsh-husary', full: 'warsh-husary', only: true, name: tr("محمود خليل الحصري — رواية ورش"), note: tr("تسجيل قديم، جودة صوته أقل من غيره") },
+    { id: 'warsh/warsh_yassin_al_jazaery_64kbps', full: 'warsh-yassin', name: tr("ياسين الجزائري — رواية ورش"), mapped: true },
+    { id: 'warsh/warsh_ibrahim_aldosary_128kbps', full: 'warsh-dosari', name: tr("إبراهيم الدوسري — رواية ورش"), note: tr("جودة صوت هذا التسجيل أقل من غيره"), mapped: true },
   ],
 };
 export const reciterOf = (riwaya, id) => RECITERS[riwaya].find((r) => r.id === id) || RECITERS[riwaya][0];
@@ -143,11 +144,11 @@ export function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
   if (onProgress) job.subs.add(onProgress);
   return job.done;
 }
-export const fileName = ({ s, a1, a2 }) => `سورة ${surahName(s)} - ${a1 === a2 ? `الآية ${a1}` : `من ${a1} إلى ${a2}`}.mp3`;
+export const fileName = ({ s, a1, a2 }) => `${tr("سورة")} ${surahName(s)} - ${a1 === a2 ? `${tr("الآية")} ${a1}` : `${tr("من")} ${a1} ${tr("إلى")} ${a2}`}.mp3`;
 /** a proper MP3 file: whole frames, with the surah, ayat and reciter as its title */
 async function toFile(it, blob) {
   const sound = await trimFrames(blob), name = fileName(it);
-  return new File([...id3({ TIT2: name.slice(0, -4), TPE1: it.rec.name.split(' — ')[0], TALB: `القرآن الكريم — ${RIWAYA[it.riwaya]}`, TRCK: it.s }), sound], name, { type: 'audio/mpeg' });
+  return new File([...id3({ TIT2: name.slice(0, -4), TPE1: it.rec.name.split(' — ')[0], TALB: `${tr("القرآن الكريم")} — ${RIWAYA[it.riwaya]}`, TRCK: it.s }), sound], name, { type: 'audio/mpeg' });
 }
 /** every part saved on this device, in mushaf order */
 export async function listSaved() {
@@ -219,7 +220,7 @@ class Player {
   }
   #take() {
     const { s, rec, riwaya, verses: v } = this.opts;
-    takeSound(this, { title: `سورة ${surahName(s)} ${v.length > 1 ? `${v[0]}–${v[v.length - 1]}` : v[0]}`, artist: rec.name.split(' — ')[0], album: RIWAYA[riwaya] }, { play: () => this.resume(), pause: () => this.pause() });
+    takeSound(this, { title: `${tr("سورة")} ${surahName(s)} ${v.length > 1 ? `${v[0]}–${v[v.length - 1]}` : v[0]}`, artist: rec.name.split(' — ')[0], album: RIWAYA[riwaya] }, { play: () => this.resume(), pause: () => this.pause() });
   }
   // ----- one continuous recording: the passage is a list of segments inside a single file -----
   async #openFull(token) {

@@ -1,12 +1,13 @@
+import { tr } from './locale.js';
 // Adaptive spaced repetition for memorised passages.
 // The default ladder (same day, 1, 3, 7, 14, 30, 60 days, then periodic) is a configurable learning
 // strategy, not a proven universal schedule. Grades adapt the ladder per passage.
 
 export const GRADES = [
-  { k: 0, id: 'forgot', label: 'لم أتذكر', short: 'لم أتذكر' },
-  { k: 1, id: 'weak', label: 'حفظ ضعيف', short: 'ضعيف' },
-  { k: 2, id: 'hesitant', label: 'حفظ جيد مع تردد', short: 'مع تردد' },
-  { k: 3, id: 'solid', label: 'حفظ متقن', short: 'متقن' },
+  { k: 0, id: 'forgot', label: tr("لم أتذكر"), short: tr("لم أتذكر") },
+  { k: 1, id: 'weak', label: tr("حفظ ضعيف"), short: tr("ضعيف") },
+  { k: 2, id: 'hesitant', label: tr("حفظ جيد مع تردد"), short: tr("مع تردد") },
+  { k: 3, id: 'solid', label: tr("حفظ متقن"), short: tr("متقن") },
 ];
 export const DEFAULT_INTERVALS = [0, 1, 3, 7, 14, 30, 60];
 export const PERIODIC_MAX = 120;

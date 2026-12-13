@@ -56,6 +56,6 @@ export function startSky() {
   reduce.addEventListener?.('change', () => { draw(performance.now()); kick(); });
 }
 export function applySky(st) {
-  mode = st.motion; enabled = st.stars;
+  mode = st.motion; enabled = st.stars && document.documentElement.dataset.theme === 'night';
   if (ctx) { draw(performance.now()); kick(); }
 }

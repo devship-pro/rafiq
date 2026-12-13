@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 // Choose a surah, the first and last ayah and a reciter, then get that part as one MP3 file.
 import { getMeta, surahName, count } from './quran.js';
 import { settings } from './plan.js';
@@ -13,14 +14,14 @@ export function saveFile(file) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 120000);
 }
-export const downloadError = (e) => toast(!navigator.onLine ? 'أنت دون اتصال، والتنزيل يحتاج إلى الإنترنت.' : e?.message === 'format' ? 'الملف الذي وصل غير سليم، فلم يُحفظ. جرّب قارئاً آخر.' : 'تعذّر تنزيل الصوت. تحقق من الاتصال ثم أعد المحاولة.', 'warn');
-export const NO_ROOM = 'نُزّل الملف، لكن لا مساحة تكفي لإبقائه داخل التطبيق أيضاً.';
+export const downloadError = (e) => toast(!navigator.onLine ? `${tr("أنت دون اتصال، والتنزيل يحتاج إلى الإنترنت")}.` : e?.message === 'format' ? `${tr("الملف الذي وصل غير سليم، فلم يُحفظ. جرّب قارئاً آخر")}.` : `${tr("تعذّر تنزيل الصوت. تحقق من الاتصال ثم أعد المحاولة")}.`, 'warn');
+export const NO_ROOM = `${tr("نُزّل الملف، لكن لا مساحة تكفي لإبقائه داخل التطبيق أيضاً")}.`;
 
 /** one tap: download a range with a reciter and save the file */
 export async function downloadNow(riwaya, reciter, s, a1, a2, onProgress) {
   const { file, stored } = await downloadPassage(riwaya, reciter, s, a1, a2, onProgress);
   saveFile(file);
-  toast(stored ? `نُزّل ملف «${file.name.slice(0, -4)}»` : NO_ROOM, stored ? 'gold' : 'warn');
+  toast(stored ? `${tr("نُزّل ملف")} «${file.name.slice(0, -4)}»` : NO_ROOM, stored ? 'gold' : 'warn');
   dispatchEvent(new Event('rafiq-downloads'));
   return { file, stored };
 }
@@ -29,18 +30,18 @@ export async function downloadNow(riwaya, reciter, s, a1, a2, onProgress) {
 export function openDownload({ s = 1, a1 = 1, a2 } = {}) {
   const st = settings(), rw = st.riwaya;
   let n = count(rw, s);
-  sheet(`<h2 class="sheet-title">تنزيل ملف MP3</h2>
+  sheet(`<h2 class="sheet-title">${tr("تنزيل ملف MP")}3</h2>
     <div class="stack">
-      <label class="field"><span>السورة</span><select data-s>${getMeta().surahs.map((x) => `<option value="${x.n}" ${x.n === s ? 'selected' : ''}>${x.n}. ${esc(surahName(x.n))}</option>`).join('')}</select></label>
-      <div class="grid two-col"><label class="field"><span>من الآية</span><input type="number" inputmode="numeric" min="1" max="${n}" value="${a1}" data-a1></label><label class="field"><span>إلى الآية</span><input type="number" inputmode="numeric" min="1" max="${n}" value="${a2 || n}" data-a2></label></div>
+      <label class="field"><span>${tr("السورة")}</span><select data-s>${getMeta().surahs.map((x) => `<option value="${x.n}" ${x.n === s ? 'selected' : ''}>${x.n}. ${esc(surahName(x.n))}</option>`).join('')}</select></label>
+      <div class="grid two-col"><label class="field"><span>${tr("من الآية")}</span><input type="number" inputmode="numeric" min="1" max="${n}" value="${a1}" data-a1></label><label class="field"><span>${tr("إلى الآية")}</span><input type="number" inputmode="numeric" min="1" max="${n}" value="${a2 || n}" data-a2></label></div>
       <button class="chip" data-whole style="justify-self:start"></button>
-      <label class="field"><span>القارئ</span><select data-r>${RECITERS[rw].map((r) => `<option value="${r.id}" ${r === reciterOf(rw, st.reciter[rw]) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>${tr("القارئ")}</span><select data-r>${RECITERS[rw].map((r) => `<option value="${r.id}" ${r === reciterOf(rw, st.reciter[rw]) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
       <p class="small muted" data-info aria-live="polite"></p>
       <div class="bar" data-bar hidden><i style="width:0;animation:none"></i></div>
-      <button class="btn primary" data-go>${icon('download')} نزّل</button>
-      <div class="row wrap gap-s" data-done hidden><button class="btn sm teal" data-listen>${icon('play')} استمع الآن</button><a class="btn sm ghost" href="#/downloads" data-close>${icon('headphones')} كل تنزيلاتي</a></div>
+      <button class="btn primary" data-go>${icon('download')} ${tr("نزّل")}</button>
+      <div class="row wrap gap-s" data-done hidden><button class="btn sm teal" data-listen>${icon('play')} ${tr("استمع الآن")}</button><a class="btn sm ghost" href="#/downloads" data-close>${icon('headphones')} ${tr("كل تنزيلاتي")}</a></div>
     </div>`, {
-    label: 'تنزيل ملف MP3',
+    label: `${tr("تنزيل ملف MP")}3`,
     onMount: (el) => {
       const q = (k) => el.querySelector(`[data-${k}]`);
       let last = null, ask = 0;
@@ -49,13 +50,13 @@ export function openDownload({ s = 1, a1 = 1, a2 } = {}) {
       async function show() {
         const v = read(), me = ++ask;
         q('done').hidden = true;
-        q('whole').textContent = `السورة كاملة (${versesWord(n)})`;
+        q('whole').textContent = `${tr("السورة كاملة")} (${versesWord(n)})`;
         q('whole').setAttribute('aria-pressed', v.a1 === 1 && v.a2 === n);
         q('go').disabled = !ok(v);
-        if (!ok(v)) { q('info').textContent = `اختر آيات بين 1 و${n}، على أن تكون البداية قبل النهاية.`; return; }
+        if (!ok(v)) { q('info').textContent = `${tr("اختر آيات بين 1 و")}${n}${tr("، ")}${tr("على أن تكون البداية قبل النهاية")}.`; return; }
         try {
           const i = await rangeInfo(rw, v.r, v.s, v.a1, v.a2);
-          if (me === ask) q('info').textContent = `${versesWord(v.a2 - v.a1 + 1)} · المدة ${clock(i.sec)} · الحجم نحو ${fileSize(i.bytes)}`;
+          if (me === ask) q('info').textContent = `${versesWord(v.a2 - v.a1 + 1)} · ${tr("المدة")} ${clock(i.sec)} · ${tr("الحجم نحو")} ${fileSize(i.bytes)}`;
         } catch { if (me === ask) q('info').textContent = `${versesWord(v.a2 - v.a1 + 1)}`; }
       }
       el.addEventListener('input', (e) => {
@@ -69,14 +70,14 @@ export function openDownload({ s = 1, a1 = 1, a2 } = {}) {
         const v = read(); if (!ok(v)) return;
         const lock = (on) => { for (const x of el.querySelectorAll('select,input,[data-go],[data-whole]')) x.disabled = on; q('bar').hidden = !on; };
         lock(true);
-        q('go').textContent = 'جارٍ التنزيل…';
+        q('go').textContent = tr("جارٍ التنزيل…");
         try {
-          const { stored } = await downloadNow(rw, v.r, v.s, v.a1, v.a2, (f) => { q('bar').firstElementChild.style.width = `${f * 100}%`; q('go').textContent = `جارٍ التنزيل… ${num(f * 100)}٪`; });
+          const { stored } = await downloadNow(rw, v.r, v.s, v.a1, v.a2, (f) => { q('bar').firstElementChild.style.width = `${f * 100}%`; q('go').textContent = `${tr("جارٍ التنزيل…")} ${num(f * 100)}${tr("٪")}`; });
           const { listSaved } = await import('./audio.js');
           last = stored && (await listSaved()).find((x) => x.riwaya === rw && x.rec.id === v.r && x.s === v.s && x.a1 === v.a1 && x.a2 === v.a2);
           lock(false); q('done').hidden = !last;
         } catch (err) { lock(false); downloadError(err); }
-        q('go').innerHTML = `${icon('download')} نزّل`;
+        q('go').innerHTML = `${icon('download')} ${tr("نزّل")}`;
       });
       show();
     },

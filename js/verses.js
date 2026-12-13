@@ -1,8 +1,9 @@
+import { tr } from './locale.js';
 // Shared rendering of verified Quran text (display text is never altered, only shown or hidden).
 import { esc } from './ui.js';
 import { arNum, words, loadTafsir, hafsVersesFor } from './quran.js';
 
-export const mark = (n) => `<span class="am" aria-label="آية ${n}">${arNum(n)}</span>`;
+export const mark = (n) => `<span class="am" aria-label="${tr("آية")} ${n}">${arNum(n)}</span>`;
 
 /**
  * hide level: 0 all visible, 1 every 4th word hidden, 2 every other word, 3 only first word shown, 4 all hidden
@@ -19,7 +20,7 @@ export function verseHTML(t, a, { hide = 0, revealed, cloze, attrs = '' } = {}) 
     if (hide === 3) return i > 0;
     return true;
   };
-  return `<span ${attrs}>${ws.map((w, i) => `<span class="qw ${hidden(i) ? 'hid' : ''}" data-w="${a}:${i}" ${hidden(i) ? 'role="button" tabindex="0" aria-label="كلمة مخفية، اضغط لإظهارها"' : ''}>${esc(w)}</span>`).join(' ')} ${mark(a)}</span>`;
+  return `<span ${attrs}>${ws.map((w, i) => `<span class="qw ${hidden(i) ? 'hid' : ''}" data-w="${a}:${i}" ${hidden(i) ? `role="button" tabindex="0" aria-label="${tr("كلمة مخفية، اضغط لإظهارها")}"` : ''}>${esc(w)}</span>`).join(' ')} ${mark(a)}</span>`;
 }
 
 /** tafsir groups for verses a1..a2: [{verses:[a..], hafs:[h..], text}] */
@@ -42,7 +43,7 @@ export async function tafsirGroups(riwaya, s, a1, a2) {
 export function tafsirHTML(g, riwaya) {
   const same = g.hafs.length === g.verses.length && g.hafs.every((h, i) => h === g.verses[i]);
   const note = riwaya === 'warsh' && !same
-    ? `<span class="tiny muted"> (بترقيم حفص: ${g.hafs.length > 1 ? g.hafs[0] + '–' + g.hafs[g.hafs.length - 1] : g.hafs[0]})</span>` : '';
+    ? `<span class="tiny muted"> (${tr("بترقيم حفص")}: ${g.hafs.length > 1 ? g.hafs[0] + '–' + g.hafs[g.hafs.length - 1] : g.hafs[0]})</span>` : '';
   return `<div class="tafsir small">${esc(g.text)}${note}</div>`;
 }
-export const TAFSIR_SRC = 'التفسير الميسر — مجمع الملك فهد';
+export const TAFSIR_SRC = tr("التفسير الميسر — مجمع الملك فهد");

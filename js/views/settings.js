@@ -1,3 +1,4 @@
+import { tr, locale } from '../locale.js';
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
@@ -18,72 +19,72 @@ export async function render(root, params) {
   const cachedCount = await dataCacheCount();
 
   root.innerHTML = `
-  <div class="page-h"><div><h1>الإعدادات</h1><p>تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة.</p></div></div>
-  ${section('install', 'التطبيق على جهازك', 'phone', installSection())}
-  ${section('method', 'طريقة الحفظ', 'layers', `
-    <div class="stack" role="radiogroup" aria-label="طريقة الحفظ">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
-    ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', 'الاستماع إلى القارئ'], ['read', 'القراءة بالنظر'], ['recite', 'التسميع دون نظر'], ['prayer', 'التسميع مع كل صلاة']].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="أكثر">${icon('plus')}</button></div></div>`).join('')}</div>
-      <p class="small mt-s">${st.triple.prayer ? `لا تُفتح الصفحة التالية حتى تسمّع الصفحة دون نظر ${timesWord(st.triple.prayer * 5)}: ${num(st.triple.prayer)} مع كل صلاة من الصلوات الخمس.` : 'التثبيت مع الصلوات متوقف؛ تنتقل إلى الصفحة التالية بعد التسميع مباشرة.'}</p>
-      <p class="tiny muted mt-s">عدد المرات في كل مرحلة. المقدار المناسب لهذه الطريقة «صفحة المصحف»، ويمكنك تغييره من خطة الحفظ.</p>` : ''}
-    <p class="tiny muted mt-s">تُطبَّق الطريقة على الجلسة القادمة؛ والجلسة التي بدأتها تكمل بطريقتها.</p>`)}
-  ${section('plan', 'خطة الحفظ', 'target', `
-    <div class="field"><span>الرواية</span><div class="seg" role="radiogroup" aria-label="الرواية">${['warsh', 'hafs'].map((r) => `<button role="radio" aria-pressed="${st.riwaya === r}" data-riwaya="${r}">${RIWAYA[r]}</button>`).join('')}</div></div>
-    <div class="field mt"><span>موضع بداية الحفظ</span><div class="seg" role="radiogroup">${[...STARTS.map((x) => [x.id, x.label]), ['custom', 'موضع مخصص']].map(([k, l]) => `<button role="radio" aria-pressed="${startId(st) === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
+  <div class="page-h"><div><h1>${tr("الإعدادات")}</h1><p>${tr("تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة")}.</p></div></div>
+  ${section('install', tr("التطبيق على جهازك"), 'phone', installSection())}
+  ${section('method', tr("طريقة الحفظ"), 'layers', `
+    <div class="stack" role="radiogroup" aria-label="${tr("طريقة الحفظ")}">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
+    ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', tr("الاستماع إلى القارئ")], ['read', tr("القراءة بالنظر")], ['recite', tr("التسميع دون نظر")], ['prayer', tr("التسميع مع كل صلاة")]].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="${tr("أقل")}">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="${tr("أكثر")}">${icon('plus')}</button></div></div>`).join('')}</div>
+      <p class="small mt-s">${st.triple.prayer ? `${tr("لا تُفتح الصفحة التالية حتى تسمّع الصفحة دون نظر")} ${timesWord(st.triple.prayer * 5)}: ${num(st.triple.prayer)} ${tr("مع كل صلاة من الصلوات الخمس")}.` : `${tr("التثبيت مع الصلوات متوقف؛ تنتقل إلى الصفحة التالية بعد التسميع مباشرة")}.`}</p>
+      <p class="tiny muted mt-s">${tr("عدد المرات في كل مرحلة. المقدار المناسب لهذه الطريقة «صفحة المصحف»، ويمكنك تغييره من خطة الحفظ")}.</p>` : ''}
+    <p class="tiny muted mt-s">${tr("تُطبَّق الطريقة على الجلسة القادمة؛ والجلسة التي بدأتها تكمل بطريقتها")}.</p>`)}
+  ${section('plan', tr("خطة الحفظ"), 'target', `
+    <div class="field"><span>${tr("الرواية")}</span><div class="seg" role="radiogroup" aria-label="${tr("الرواية")}">${['warsh', 'hafs'].map((r) => `<button role="radio" aria-pressed="${st.riwaya === r}" data-riwaya="${r}">${RIWAYA[r]}</button>`).join('')}</div></div>
+    <div class="field mt"><span>${tr("موضع بداية الحفظ")}</span><div class="seg" role="radiogroup">${[...STARTS.map((x) => [x.id, x.label]), ['custom', tr("موضع مخصص")]].map(([k, l]) => `<button role="radio" aria-pressed="${startId(st) === k}" data-startmode="${k}">${l}</button>`).join('')}</div></div>
     ${st.startMode === 'custom' ? `<div class="grid three mt-s" style="grid-template-columns:2fr 1fr 1.4fr">
-      <label class="field"><span class="tiny">السورة</span><select data-set="start.s">${meta.surahs.map((s) => `<option value="${s.n}" ${s.n === st.start.s ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
-      <label class="field"><span class="tiny">الآية</span><input type="number" min="1" max="${count(st.riwaya, st.start.s)}" value="${st.start.a}" data-set="start.a"></label>
-      <label class="field"><span class="tiny">ثم</span><select data-set="order"><option value="asc" ${st.order === 'asc' ? 'selected' : ''}>نحو آخر المصحف</option><option value="desc" ${st.order === 'desc' ? 'selected' : ''}>نحو أول المصحف</option></select></label></div>` : ''}
-    <div class="field mt"><span>مقدار الحفظ اليومي</span><div class="chips">${AMOUNTS.map((a) => `<button class="chip" aria-pressed="${st.amount.id === a.id}" data-amount="${a.id}">${a.label}</button>`).join('')}<button class="chip" aria-pressed="${st.amount.id === 'ca'}" data-amount="ca">آيات مخصصة</button><button class="chip" aria-pressed="${st.amount.id === 'cl'}" data-amount="cl">أسطر مخصصة</button></div>
-      ${amountIsCustom ? `<label class="field mt-s" style="max-width:240px"><span class="tiny">${st.amount.kind === 'ayat' ? 'عدد الآيات' : 'عدد الأسطر (الصفحة ١٥ سطراً)'}</span><input type="number" min="1" max="60" value="${st.amount.n}" data-set="amount.n"></label>` : ''}
-      <span class="tiny muted">الحالي: ${amountLabel(st.amount)}</span></div>
+      <label class="field"><span class="tiny">${tr("السورة")}</span><select data-set="start.s">${meta.surahs.map((s) => `<option value="${s.n}" ${s.n === st.start.s ? 'selected' : ''}>${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+      <label class="field"><span class="tiny">${tr("الآية")}</span><input type="number" min="1" max="${count(st.riwaya, st.start.s)}" value="${st.start.a}" data-set="start.a"></label>
+      <label class="field"><span class="tiny">${tr("ثم")}</span><select data-set="order"><option value="asc" ${st.order === 'asc' ? 'selected' : ''}>${tr("نحو آخر المصحف")}</option><option value="desc" ${st.order === 'desc' ? 'selected' : ''}>${tr("نحو أول المصحف")}</option></select></label></div>` : ''}
+    <div class="field mt"><span>${tr("مقدار الحفظ اليومي")}</span><div class="chips">${AMOUNTS.map((a) => `<button class="chip" aria-pressed="${st.amount.id === a.id}" data-amount="${a.id}">${a.label}</button>`).join('')}<button class="chip" aria-pressed="${st.amount.id === 'ca'}" data-amount="ca">${tr("آيات مخصصة")}</button><button class="chip" aria-pressed="${st.amount.id === 'cl'}" data-amount="cl">${tr("أسطر مخصصة")}</button></div>
+      ${amountIsCustom ? `<label class="field mt-s" style="max-width:240px"><span class="tiny">${st.amount.kind === 'ayat' ? tr("عدد الآيات") : tr("عدد الأسطر (الصفحة ١٥ سطراً)")}</span><input type="number" min="1" max="60" value="${st.amount.n}" data-set="amount.n"></label>` : ''}
+      <span class="tiny muted">${tr("الحالي")}: ${amountLabel(st.amount)}</span></div>
     <div class="grid halves mt">
-      <label class="field"><span>الوقت المتاح يومياً</span><select data-set="minutes">${[10, 15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${st.minutes === m ? 'selected' : ''}>${minutes(m)}</option>`).join('')}</select></label>
-      <label class="field"><span>مستوى الحفظ</span><select data-set="level">${LEVELS.map((l) => `<option value="${l.id}" ${st.level === l.id ? 'selected' : ''}>${l.label} — ${l.desc}</option>`).join('')}</select></label>
+      <label class="field"><span>${tr("الوقت المتاح يومياً")}</span><select data-set="minutes">${[10, 15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${st.minutes === m ? 'selected' : ''}>${minutes(m)}</option>`).join('')}</select></label>
+      <label class="field"><span>${tr("مستوى الحفظ")}</span><select data-set="level">${LEVELS.map((l) => `<option value="${l.id}" ${st.level === l.id ? 'selected' : ''}>${l.label} — ${l.desc}</option>`).join('')}</select></label>
     </div>
-    <div class="field mt"><span>أيام الحفظ الجديد</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.newDays.includes(i)}" data-days="newDays:${i}">${d}</button>`).join('')}</div></div>
-    <div class="field mt"><span>أيام المراجعة والتثبيت</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.reviewDays.includes(i)}" data-days="reviewDays:${i}">${d}</button>`).join('')}</div></div>
-    <div class="mt">${toggle('paused', st.paused, 'إيقاف الحفظ الجديد مؤقتاً', 'تستمر المراجعات، ويبقى كل تقدمك كما هو')}</div>
-    <div class="row wrap gap mt"><button class="btn sm ghost" data-addprior>${icon('plus')} تسجيل محفوظ سابق</button></div>`)}
-  ${section('review', 'فترات المراجعة', 'review', `
-    <div class="row wrap gap-s">${st.intervals.map((d, i) => `<label class="field" style="width:86px"><span class="tiny muted">${i === 0 ? 'الأولى' : 'المراجعة ' + num(i + 1)}</span><input type="number" min="0" max="365" value="${d}" data-interval="${i}" aria-label="فترة المراجعة ${i + 1} بالأيام"></label>`).join('')}</div>
-    <p class="tiny muted mt-s">بالأيام. «٠» تعني مراجعة في يوم الحفظ نفسه. بعد آخر فترة تستمر المراجعة دورياً (حتى ${num(120)} يوماً). تتكيّف الفترات مع تقييمك لكل مقطع.</p>
-    <button class="btn sm ghost mt-s" data-resetint>استعادة الافتراضي</button>`, 'استراتيجية تعلم قابلة للتعديل، وليست جدولاً علمياً ثابتاً.')}
-  ${section('session', 'متطلبات الجلسة', 'check', `
-    ${st.method === 'triple' ? '<p class="small muted" style="margin-bottom:8px">في الطريقة الثلاثية تُطبَّق منها: مراجعة المحفوظ السابق، والتقييم الذاتي، وعرض التلاوة على معلم؛ ومراحلها الثلاث إلزامية دائماً.</p>' : ''}
+    <div class="field mt"><span>${tr("أيام الحفظ الجديد")}</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.newDays.includes(i)}" data-days="newDays:${i}">${d}</button>`).join('')}</div></div>
+    <div class="field mt"><span>${tr("أيام المراجعة والتثبيت")}</span><div class="chips">${DAYS.map((d, i) => `<button class="chip" aria-pressed="${st.reviewDays.includes(i)}" data-days="reviewDays:${i}">${d}</button>`).join('')}</div></div>
+    <div class="mt">${toggle('paused', st.paused, tr("إيقاف الحفظ الجديد مؤقتاً"), tr("تستمر المراجعات، ويبقى كل تقدمك كما هو"))}</div>
+    <div class="row wrap gap mt"><button class="btn sm ghost" data-addprior>${icon('plus')} ${tr("تسجيل محفوظ سابق")}</button></div>`)}
+  ${section('review', tr("فترات المراجعة"), 'review', `
+    <div class="row wrap gap-s">${st.intervals.map((d, i) => `<label class="field" style="width:86px"><span class="tiny muted">${i === 0 ? tr("الأولى") : `${tr("المراجعة")} ` + num(i + 1)}</span><input type="number" min="0" max="365" value="${d}" data-interval="${i}" aria-label="${tr("فترة المراجعة")} ${i + 1} ${tr("بالأيام")}"></label>`).join('')}</div>
+    <p class="tiny muted mt-s">${tr("بالأيام. «٠» تعني مراجعة في يوم الحفظ نفسه. بعد آخر فترة تستمر المراجعة دورياً (حتى")} ${num(120)} ${tr("يوماً). تتكيّف الفترات مع تقييمك لكل مقطع")}.</p>
+    <button class="btn sm ghost mt-s" data-resetint>${tr("استعادة الافتراضي")}</button>`, `${tr("استراتيجية تعلم قابلة للتعديل، وليست جدولاً علمياً ثابتاً")}.`)}
+  ${section('session', tr("متطلبات الجلسة"), 'check', `
+    ${st.method === 'triple' ? `<p class="small muted" style="margin-bottom:8px">${tr("في الطريقة الثلاثية تُطبَّق منها: مراجعة المحفوظ السابق، والتقييم الذاتي، وعرض التلاوة على معلم؛ ومراحلها الثلاث إلزامية دائماً")}.</p>` : ''}
     <div class="grid halves">${MANDATORY.map((m) => toggle('mandatory.' + m.k, st.mandatory[m.k], m.label)).join('')}</div>
     <div class="row wrap gap mt">
-      <div class="field"><span class="small">قراءات بالنظر لكل آية</span><div class="stepper"><button data-rep="look:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.reps.look)}</output><button data-rep="look:1" aria-label="أكثر">${icon('plus')}</button></div></div>
-      <div class="field"><span class="small">استرجاع صحيح مطلوب</span><div class="stepper"><button data-rep="recall:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.reps.recall)}</output><button data-rep="recall:1" aria-label="أكثر">${icon('plus')}</button></div></div>
-    </div>`, 'لا يُتاح زر «الانتقال إلى المحفوظ التالي» إلا بعد إتمام المتطلبات المفعّلة.')}
-  ${section('audio', 'الصوت', 'headphones', `
-    <label class="field"><span>القارئ (${RIWAYA[st.riwaya]})</span><select data-reciter>${RECITERS[st.riwaya].map((r) => `<option value="${r.id}" ${st.reciter[st.riwaya] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-    <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || 'تلاوة متصلة للسورة كاملة دون تقطيع بين الآيات.')} يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة.</p>`)}
-  ${section('look', 'المظهر والحركة', 'moon', `
-    <label class="field"><span>حجم خط المصحف</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
+      <div class="field"><span class="small">${tr("قراءات بالنظر لكل آية")}</span><div class="stepper"><button data-rep="look:-1" aria-label="${tr("أقل")}">${icon('minus')}</button><output>${num(st.reps.look)}</output><button data-rep="look:1" aria-label="${tr("أكثر")}">${icon('plus')}</button></div></div>
+      <div class="field"><span class="small">${tr("استرجاع صحيح مطلوب")}</span><div class="stepper"><button data-rep="recall:-1" aria-label="${tr("أقل")}">${icon('minus')}</button><output>${num(st.reps.recall)}</output><button data-rep="recall:1" aria-label="${tr("أكثر")}">${icon('plus')}</button></div></div>
+    </div>`, `${tr("لا يُتاح زر «الانتقال إلى المحفوظ التالي» إلا بعد إتمام المتطلبات المفعّلة")}.`)}
+  ${section('audio', tr("الصوت"), 'headphones', `
+    <label class="field"><span>${tr("القارئ")} (${RIWAYA[st.riwaya]})</span><select data-reciter>${RECITERS[st.riwaya].map((r) => `<option value="${r.id}" ${st.reciter[st.riwaya] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+    <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || `${tr("تلاوة متصلة للسورة كاملة دون تقطيع بين الآيات")}.`)} ${tr("يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة")}.</p>`)}
+  ${section('look', tr("المظهر والحركة"), 'moon', `
+    <label class="field"><span>${tr("حجم خط المصحف")}</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
     <p class="q sm center mt-s" data-qpreview>${esc((await loadSurah(st.riwaya, 1))[st.riwaya === 'hafs' ? 1 : 0].t)}</p>
-    <label class="field mt"><span>حجم خط الواجهة</span><input type="range" min="0.9" max="1.25" step="0.05" value="${st.uiSize}" data-range="uiSize"></label>
-    <div class="field mt"><span>شدة الحركة</span><div class="seg" role="radiogroup">${[['full', 'كاملة'], ['calm', 'هادئة'], ['none', 'بلا حركة']].map(([k, l]) => `<button role="radio" aria-pressed="${st.motion === k}" data-motion="${k}">${l}</button>`).join('')}</div><span class="tiny muted">يُحترم إعداد «تقليل الحركة» في جهازك دائماً.</span></div>
-    <div class="mt">${toggle('stars', st.stars, 'النجوم المتلألئة في الخلفية')}</div>`)}
-  ${section('notify', 'التذكير اليومي', 'bell', `
-    ${'Notification' in window ? `${toggle('notify.on', st.notify.on && Notification.permission === 'granted', 'ذكّرني بوردي اليومي', Notification.permission === 'denied' ? 'الإشعارات محظورة في المتصفح؛ فعّلها من إعدادات الموقع' : 'يعمل حين يكون التطبيق مفتوحاً أو مثبتاً ونشطاً في الخلفية')}
-      <label class="field mt-s" style="max-width:200px"><span class="tiny">الوقت</span><input type="time" value="${st.notify.time}" data-set="notify.time"></label>` : '<p class="small muted">متصفحك لا يدعم الإشعارات.</p>'}`)}
-  ${syncSection() ? section('sync', 'المزامنة بين الأجهزة', 'cloud', syncSection()) : ''}
-  ${section('data', 'البيانات والنسخ الاحتياطي', 'download', `
-    <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} تصدير نسخة احتياطية</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} استعادة من ملف<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? '<button class="btn ghost" data-undoimport>التراجع عن آخر استعادة</button>' : ''}</div>
-    <p class="tiny muted mt-s">النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن.</p>
+    <label class="field mt"><span>${tr("حجم خط الواجهة")}</span><input type="range" min="0.9" max="1.25" step="0.05" value="${st.uiSize}" data-range="uiSize"></label>
+    <div class="field mt"><span>${tr("شدة الحركة")}</span><div class="seg" role="radiogroup">${[['full', tr("كاملة")], ['calm', tr("هادئة")], ['none', tr("بلا حركة")]].map(([k, l]) => `<button role="radio" aria-pressed="${st.motion === k}" data-motion="${k}">${l}</button>`).join('')}</div><span class="tiny muted">${tr("يُحترم إعداد «تقليل الحركة» في جهازك دائماً")}.</span></div>
+    <div class="mt">${toggle('stars', st.stars, tr("النجوم المتلألئة في الخلفية"))}</div>`)}
+  ${section('notify', tr("التذكير اليومي"), 'bell', `
+    ${'Notification' in window ? `${toggle('notify.on', st.notify.on && Notification.permission === 'granted', tr("ذكّرني بوردي اليومي"), Notification.permission === 'denied' ? tr("الإشعارات محظورة في المتصفح؛ فعّلها من إعدادات الموقع") : tr("يعمل حين يكون التطبيق مفتوحاً أو مثبتاً ونشطاً في الخلفية"))}
+      <label class="field mt-s" style="max-width:200px"><span class="tiny">${tr("الوقت")}</span><input type="time" value="${st.notify.time}" data-set="notify.time"></label>` : `<p class="small muted">${tr("متصفحك لا يدعم الإشعارات")}.</p>`}`)}
+  ${syncSection() ? section('sync', tr("المزامنة بين الأجهزة"), 'cloud', syncSection()) : ''}
+  ${section('data', tr("البيانات والنسخ الاحتياطي"), 'download', `
+    <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} ${tr("تصدير نسخة احتياطية")}</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} ${tr("استعادة من ملف")}<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? `<button class="btn ghost" data-undoimport>${tr("التراجع عن آخر استعادة")}</button>` : ''}</div>
+    <p class="tiny muted mt-s">${tr("النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن")}.</p>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-    <div class="row between wrap gap"><div><b style="font-weight:500">المصحف والتفسير دون اتصال</b><p class="tiny muted">${cachedCount >= 342 ? 'محفوظ كاملاً على جهازك.' : `محفوظ ${num(cachedCount)} من ${num(342)} ملفاً. تُحفظ السور تلقائياً عند فتحها.`}</p></div><button class="btn sm ghost" data-offline ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} نزّل الكل (نحو 7 م.ب)</button></div>
+    <div class="row between wrap gap"><div><b style="font-weight:500">${tr("المصحف والتفسير دون اتصال")}</b><p class="tiny muted">${cachedCount >= 342 ? `${tr("محفوظ كاملاً على جهازك")}.` : `${tr("محفوظ")} ${num(cachedCount)} ${tr("من")} ${num(342)} ${tr("ملفاً. تُحفظ السور تلقائياً عند فتحها")}.`}</p></div><button class="btn sm ghost" data-offline ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} ${tr("نزّل الكل (نحو 7 م.ب)")}</button></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-    <button class="btn danger sm" data-wipe>${icon('trash')} حذف كل البيانات</button>`)}
-  ${section('about', 'المصادر وحدود التطبيق', 'info', `
+    <button class="btn danger sm" data-wipe>${icon('trash')} ${tr("حذف كل البيانات")}</button>`)}
+  ${section('about', tr("المصادر وحدود التطبيق"), 'info', `
     <ul class="small" style="margin:0;padding-inline-start:18px;line-height:2">
-      <li>نص المصحف (حفص وورش) وترقيم الآيات والصفحات والأسطر: <b>مجمع الملك فهد لطباعة المصحف الشريف</b> (بيانات وخطوط المصحف بالترميز الموحد).</li>
-      <li>التفسير: <b>التفسير الميسر</b> — نخبة من العلماء، مجمع الملك فهد. وهو مرقّم بعدّ حفص؛ وفي رواية ورش يُعرض تفسير الآيات المقابلة مع بيان ترقيمها.</li>
-      <li>الصوت: تلاوات آية بآية من everyayah.com (يحتاج إلى اتصال).</li>
-      <li>يعمل دون اتصال: الحفظ والمراجعة والمصحف والتفسير والدفتر والإحصاءات. يحتاج اتصالاً: الصوت غير المحفوظ، وتنزيل البيانات أول مرة.</li>
-      <li>لا يتحقق التطبيق من التلاوة صوتياً، ولا يولّد تفسيراً أو أسئلة؛ تأملاتك تُعرض دائماً منفصلة عن التفسير المعتمد.</li>
+      <li>${tr("نص المصحف (حفص وورش) وترقيم الآيات والصفحات والأسطر")}: <b>${tr("مجمع الملك فهد لطباعة المصحف الشريف")}</b> (${tr("بيانات وخطوط المصحف بالترميز الموحد)")}.</li>
+      <li>${tr("التفسير")}: <b>${tr("التفسير الميسر")}</b> — ${tr("نخبة من العلماء، مجمع الملك فهد. وهو مرقّم بعدّ حفص؛ وفي رواية ورش يُعرض تفسير الآيات المقابلة مع بيان ترقيمها")}.</li>
+      <li>${tr("الصوت: تلاوات آية بآية من everyayah.com (يحتاج إلى اتصال)")}.</li>
+      <li>${tr("يعمل دون اتصال: الحفظ والمراجعة والمصحف والتفسير والدفتر والإحصاءات. يحتاج اتصالاً: الصوت غير المحفوظ، وتنزيل البيانات أول مرة")}.</li>
+      <li>${tr("لا يتحقق التطبيق من التلاوة صوتياً، ولا يولّد تفسيراً أو أسئلة؛ تأملاتك تُعرض دائماً منفصلة عن التفسير المعتمد")}.</li>
     </ul>
-    <p class="tiny muted mt-s">إصدار البيانات ${num(SCHEMA)} · بيانات المصحف ${esc(meta.built)}</p>`)}`;
+    <p class="tiny muted mt-s">${tr("إصدار البيانات")} ${num(SCHEMA)} · ${tr("بيانات المصحف")} ${esc(meta.built)}</p>`)}`;
 
   if (params[0]) setTimeout(() => root.querySelector('#sec-' + params[0])?.scrollIntoView({ block: 'start' }), 50);
 
@@ -101,25 +102,25 @@ export async function render(root, params) {
       if (ds.amount === 'cl') return set({ amount: { id: 'cl', kind: 'lines', n: st.amount.kind === 'lines' ? st.amount.n : 6 } });
       const a = AMOUNTS.find((x) => x.id === ds.amount); return set({ amount: { id: a.id, kind: a.kind, n: a.n } });
     }
-    if (ds.days) { const [k, i] = ds.days.split(':'); const n = +i; const arr = st[k].includes(n) ? st[k].filter((x) => x !== n) : [...st[k], n].sort(); if (k === 'reviewDays' && !arr.length) return toast('اترك يوماً واحداً على الأقل للمراجعة'); return set({ [k]: arr }); }
+    if (ds.days) { const [k, i] = ds.days.split(':'); const n = +i; const arr = st[k].includes(n) ? st[k].filter((x) => x !== n) : [...st[k], n].sort(); if (k === 'reviewDays' && !arr.length) return toast(tr("اترك يوماً واحداً على الأقل للمراجعة")); return set({ [k]: arr }); }
     if (ds.motion) return set({ motion: ds.motion });
     if (ds.method && ds.method !== st.method) {
-      if (ds.method === 'triple' && st.amount.kind !== 'page') { await set({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); toast('صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ'); return; }
+      if (ds.method === 'triple' && st.amount.kind !== 'page') { await set({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); toast(tr("صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ")); return; }
       return set({ method: ds.method });
     }
     if (ds.tri) { const [k, d] = ds.tri.split(':'); return set({ triple: { ...st.triple, [k]: Math.max(k === 'prayer' ? 0 : 1, Math.min(10, st.triple[k] + +d)) } }); }
     if (ds.rep) { const [k, d] = ds.rep.split(':'); return set({ reps: { ...st.reps, [k]: Math.max(1, Math.min(20, st.reps[k] + +d)) } }); }
     if (ds.resetint !== undefined) return set({ intervals: [...DEFAULT_INTERVALS] });
     if (ds.addprior !== undefined) return priorSheet();
-    if (ds.export !== undefined) { downloadFile(`rafiq-quran-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1)); await setKV('lastExport', new Date().toISOString()); toast('صُدّرت النسخة الاحتياطية'); return; }
+    if (ds.export !== undefined) { downloadFile(`rafiq-quran-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1)); await setKV('lastExport', new Date().toISOString()); toast(tr("صُدّرت النسخة الاحتياطية")); return; }
     if (ds.undoimport !== undefined) {
-      if (!(await confirmSheet('التراجع عن الاستعادة؟', 'ستعود بياناتك كما كانت قبل آخر استعادة من ملف.', 'أرجِع بياناتي السابقة'))) return;
-      const prev = state.kv.preImport; await replaceAll(migrate(prev), { epoch: true }); applyPrefs(); toast('استُعيدت بياناتك السابقة'); return render(root, []);
+      if (!(await confirmSheet(tr("التراجع عن الاستعادة؟"), `${tr("ستعود بياناتك كما كانت قبل آخر استعادة من ملف")}.`, tr("أرجِع بياناتي السابقة")))) return;
+      const prev = state.kv.preImport; await replaceAll(migrate(prev), { epoch: true }); applyPrefs(); toast(tr("استُعيدت بياناتك السابقة")); return render(root, []);
     }
     if (ds.offline !== undefined) return downloadAllData(b);
     if (ds.wipe !== undefined) {
-      if (!(await confirmSheet('حذف كل البيانات؟', `سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً.${state.kv.sync ? ' وتتوقف المزامنة على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي.' : ''}`, 'احذف كل شيء', true))) return;
-      await wipe(); toast('حُذفت البيانات'); go('#/onboarding');
+      if (!(await confirmSheet(tr("حذف كل البيانات؟"), `${tr("سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً")}.${state.kv.sync ? ` ${tr("وتتوقف المزامنة على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي")}.` : ''}`, tr("احذف كل شيء"), true))) return;
+      await wipe(); toast(tr("حُذفت البيانات")); go('#/onboarding');
     }
   };
   root.onchange = async (e) => {
@@ -128,7 +129,7 @@ export async function render(root, params) {
       const [k, sub] = ds.toggle.split('.');
       if (ds.toggle === 'notify.on' && t.checked) {
         const p = await Notification.requestPermission();
-        if (p !== 'granted') { t.checked = false; toast('لم يُسمح بالإشعارات'); return; }
+        if (p !== 'granted') { t.checked = false; toast(tr("لم يُسمح بالإشعارات")); return; }
       }
       return set(sub ? { [k]: { ...st[k], [sub]: t.checked } } : { [k]: t.checked });
     }
@@ -140,10 +141,10 @@ export async function render(root, params) {
         const next = { ...st.start, [sub]: +t.value };
         if (sub === 's') next.a = 1;
         const max = count(st.riwaya, next.s);
-        if (!(next.a >= 1 && next.a <= max)) { toast(`رقم الآية بين 1 و${max}`); return; }
+        if (!(next.a >= 1 && next.a <= max)) { toast(`${tr("رقم الآية بين 1 و")}${max}`); return; }
         return set({ start: next });
       }
-      if (k === 'amount') { if (!(v >= 1 && v <= 60)) return toast('أدخل رقماً بين 1 و60'); return set({ amount: { ...st.amount, n: v } }); }
+      if (k === 'amount') { if (!(v >= 1 && v <= 60)) return toast(`${tr("أدخل رقماً بين 1 و")}60`); return set({ amount: { ...st.amount, n: v } }); }
       return set(sub ? { [k]: { ...st[k], [sub]: v } } : { [k]: v }, k !== 'notify');
     }
     if (ds.interval !== undefined) {
@@ -165,16 +166,16 @@ export async function render(root, params) {
     if (!file) return;
     let snap;
     try { snap = JSON.parse(await file.text()); validate(snap); snap = migrate(snap); }
-    catch (err) { input.value = ''; return toast(err?.message === 'newer' ? 'هذه النسخة من إصدار أحدث من التطبيق' : 'الملف ليس نسخة احتياطية صالحة لرفيق القرآن'); }
+    catch (err) { input.value = ''; return toast(err?.message === 'newer' ? tr("هذه النسخة من إصدار أحدث من التطبيق") : tr("الملف ليس نسخة احتياطية صالحة لرفيق القرآن")); }
     const pc = (snap.passages || []).length, nc = (snap.notes || []).length;
-    const ok = await confirmSheet('استعادة النسخة الاحتياطية؟', `تحوي ${countWord(pc, "مقطعاً واحداً", "مقطعين", "مقاطع", "مقطعاً")} و${countWord(nc, "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")}${snap.exportedAt ? '، صُدّرت ' + new Date(snap.exportedAt).toLocaleDateString('ar-MA') : ''}. ستحل محل بياناتك الحالية${state.kv.sync ? ' على كل أجهزتك المتزامنة' : ''}، ويمكنك التراجع بعدها.`, 'استعادة');
+    const ok = await confirmSheet(tr("استعادة النسخة الاحتياطية؟"), `${tr("تحوي")} ${countWord(pc, tr("مقطعاً واحداً"), tr("مقطعين"), tr("مقاطع"), tr("مقطعاً"))} ${tr("و")}${countWord(nc, tr("ملاحظة واحدة"), tr("ملاحظتين"), tr("ملاحظات"), tr("ملاحظة"))}${snap.exportedAt ? `، ${tr("صُدّرت")} ` + new Date(snap.exportedAt).toLocaleDateString(locale) : ''}. ${tr("ستحل محل بياناتك الحالية")}${state.kv.sync ? ` ${tr("على كل أجهزتك المتزامنة")}` : ''}${tr("، ")}${tr("ويمكنك التراجع بعدها")}.`, tr("استعادة"));
     input.value = '';
     if (!ok) return;
     const before = snapshot(); delete before.kv.preImport;
     snap.kv = { ...(snap.kv || {}), preImport: before };
     await replaceAll(snap, { epoch: true });
     applyPrefs();
-    toast('استُعيدت البيانات', 'gold');
+    toast(tr("استُعيدت البيانات"), 'gold');
     render(root, []);
   }
 
@@ -186,11 +187,11 @@ export async function render(root, params) {
     if (mem.length && !already) {
       const choice = await new Promise((res) => {
         let picked = null;
-        const s = sheet(`<h2 class="sheet-title">التحويل إلى ${RIWAYA[to]}</h2>
-          <p class="small muted">لكل رواية سجلّها المستقل، ولا يُخلط نصّاهما. لديك ${num(mem.length)} مقطعاً محفوظاً برواية ${RIWAYA[from]}.</p>
-          <div class="stack mt"><button class="choice" data-c="convert"><span class="dot"></span><span><b>انقل محفوظي إلى الرواية الجديدة</b><small>تُطابق الآيات بين العدّين مع الإبقاء على جدول المراجعة. يبقى سجلّ ${RIWAYA[from]} محفوظاً.</small></span></button>
-          <button class="choice" data-c="fresh"><span class="dot"></span><span><b>ابدأ سجلاً جديداً</b><small>يبقى سجلّ ${RIWAYA[from]} كما هو ويعود إذا رجعت إليها.</small></span></button></div>`, {
-          label: 'تغيير الرواية',
+        const s = sheet(`<h2 class="sheet-title">${tr("التحويل إلى")} ${RIWAYA[to]}</h2>
+          <p class="small muted">${tr("لكل رواية سجلّها المستقل، ولا يُخلط نصّاهما. لديك")} ${num(mem.length)} ${tr("مقطعاً محفوظاً برواية")} ${RIWAYA[from]}.</p>
+          <div class="stack mt"><button class="choice" data-c="convert"><span class="dot"></span><span><b>${tr("انقل محفوظي إلى الرواية الجديدة")}</b><small>${tr("تُطابق الآيات بين العدّين مع الإبقاء على جدول المراجعة. يبقى سجلّ")} ${RIWAYA[from]} ${tr("محفوظاً")}.</small></span></button>
+          <button class="choice" data-c="fresh"><span class="dot"></span><span><b>${tr("ابدأ سجلاً جديداً")}</b><small>${tr("يبقى سجلّ")} ${RIWAYA[from]} ${tr("كما هو ويعود إذا رجعت إليها")}.</small></span></button></div>`, {
+          label: tr("تغيير الرواية"),
           onMount: (el, close) => { el.onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) { picked = c.dataset.c; close(); } }; },
         });
         const obs = new MutationObserver(() => { if (!document.body.contains(s.el)) { obs.disconnect(); res(picked); } });
@@ -199,24 +200,24 @@ export async function render(root, params) {
       if (!choice) return;
       convert = choice === 'convert';
     } else if (learningPassage(from)) {
-      if (!(await confirmSheet('تغيير الرواية', 'لديك جلسة حفظ لم تكتمل في الرواية الحالية؛ ستبقى محفوظة وتعود إليها إن رجعت.', 'غيّر الرواية'))) return;
+      if (!(await confirmSheet(tr("تغيير الرواية"), `${tr("لديك جلسة حفظ لم تكتمل في الرواية الحالية؛ ستبقى محفوظة وتعود إليها إن رجعت")}.`, tr("غيّر الرواية")))) return;
     }
-    if (convert) { const n = await convertProgress(from, to); toast(`نُقل ${num(n)} مقطعاً`); }
+    if (convert) { const n = await convertProgress(from, to); toast(`${tr("نُقل")} ${num(n)} ${tr("مقطعاً")}`); }
     await set({ riwaya: to, start: { s: Math.min(st.start.s, 114), a: Math.min(st.start.a, count(to, st.start.s)) } });
   }
 
   function priorSheet() {
-    sheet(`<h2 class="sheet-title">تسجيل محفوظ سابق</h2>
-      <p class="small muted">يُضاف إلى المراجعة بالتدريج دون تكرار ما سجّلته من قبل.</p>
-      <div class="seg mt" role="group"><button aria-pressed="true" data-k="surah">سورة أو جزء منها</button><button aria-pressed="false" data-k="juz">جزء كامل</button></div>
+    sheet(`<h2 class="sheet-title">${tr("تسجيل محفوظ سابق")}</h2>
+      <p class="small muted">${tr("يُضاف إلى المراجعة بالتدريج دون تكرار ما سجّلته من قبل")}.</p>
+      <div class="seg mt" role="group"><button aria-pressed="true" data-k="surah">${tr("سورة أو جزء منها")}</button><button aria-pressed="false" data-k="juz">${tr("جزء كامل")}</button></div>
       <div data-surahbox class="grid three mt" style="grid-template-columns:2fr 1fr 1fr">
-        <label class="field"><span class="tiny">السورة</span><select data-ps>${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
-        <label class="field"><span class="tiny">من</span><input type="number" min="1" value="1" data-pf></label>
-        <label class="field"><span class="tiny">إلى</span><input type="number" min="1" value="${count(st.riwaya, 1)}" data-pt></label></div>
-      <label data-juzbox class="field mt" hidden><span class="tiny">الجزء</span><select data-pj>${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">الجزء ${i + 1}</option>`).join('')}</select></label>
-      <div class="field mt"><span class="tiny">قوة الحفظ</span><div class="seg" role="group">${[['strong', 'متين'], ['medium', 'متوسط'], ['weak', 'يحتاج مراجعة']].map(([k, l], i) => `<button aria-pressed="${i === 1}" data-str="${k}">${l}</button>`).join('')}</div></div>
-      <div class="row end mt"><button class="btn primary" data-ok>سجّل</button></div>`, {
-      label: 'تسجيل محفوظ سابق',
+        <label class="field"><span class="tiny">${tr("السورة")}</span><select data-ps>${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select></label>
+        <label class="field"><span class="tiny">${tr("من")}</span><input type="number" min="1" value="1" data-pf></label>
+        <label class="field"><span class="tiny">${tr("إلى")}</span><input type="number" min="1" value="${count(st.riwaya, 1)}" data-pt></label></div>
+      <label data-juzbox class="field mt" hidden><span class="tiny">${tr("الجزء")}</span><select data-pj>${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${tr("الجزء")} ${i + 1}</option>`).join('')}</select></label>
+      <div class="field mt"><span class="tiny">${tr("قوة الحفظ")}</span><div class="seg" role="group">${[['strong', tr("متين")], ['medium', tr("متوسط")], ['weak', tr("يحتاج مراجعة")]].map(([k, l], i) => `<button aria-pressed="${i === 1}" data-str="${k}">${l}</button>`).join('')}</div></div>
+      <div class="row end mt"><button class="btn primary" data-ok>${tr("سجّل")}</button></div>`, {
+      label: tr("تسجيل محفوظ سابق"),
       onMount: (el, close) => {
         let kind = 'surah', str = 'medium';
         el.querySelector('[data-ps]').onchange = (e) => { el.querySelector('[data-pt]').value = count(st.riwaya, +e.target.value); el.querySelector('[data-pf]').value = 1; };
@@ -228,11 +229,11 @@ export async function render(root, params) {
             if (kind === 'juz') ranges = juzRanges(st.riwaya)[+el.querySelector('[data-pj]').value - 1].parts;
             else {
               const s = +el.querySelector('[data-ps]').value, f = +el.querySelector('[data-pf]').value, t = +el.querySelector('[data-pt]').value, max = count(st.riwaya, s);
-              if (!(f >= 1 && t <= max && f <= t)) return toast(`أدخل مدى صحيحاً بين 1 و${max}`);
+              if (!(f >= 1 && t <= max && f <= t)) return toast(`${tr("أدخل مدى صحيحاً بين 1 و")}${max}`);
               ranges = [[s, f, t]];
             }
             const n = await addPrior(st.riwaya, ranges, str);
-            close(); toast(n ? `سُجّل ${num(n)} مقطعاً في محفوظك` : 'هذه الآيات مسجلة من قبل');
+            close(); toast(n ? `${tr("سُجّل")} ${num(n)} ${tr("مقطعاً في محفوظك")}` : tr("هذه الآيات مسجلة من قبل"));
           }
         };
       },
@@ -270,14 +271,14 @@ async function dataCacheCount() {
   try { const c = await caches.open('rafiq-data-v1'); return (await c.keys()).filter((r) => /\/data\/(hafs|warsh|tafsir)\//.test(r.url)).length; } catch { return 0; }
 }
 async function downloadAllData(btn) {
-  if (!navigator.onLine) return toast('تحتاج إلى اتصال لتنزيل البيانات');
+  if (!navigator.onLine) return toast(tr("تحتاج إلى اتصال لتنزيل البيانات"));
   btn.disabled = true;
   const urls = [];
   for (let s = 1; s <= 114; s++) { const p = String(s).padStart(3, '0'); urls.push(`data/hafs/${p}.json`, `data/warsh/${p}.json`, `data/tafsir/${p}.json`); }
   const c = await caches.open('rafiq-data-v1');
   let done = 0, failed = 0;
-  const work = async () => { while (urls.length) { const u = urls.shift(); try { if (!(await c.match(new URL(u, location.href).href))) { const r = await fetch(u); if (r.ok) await c.put(new URL(u, location.href).href, r); else failed++; } } catch { failed++; } done++; btn.textContent = `جارٍ التنزيل… ${Math.round((done / 342) * 100)}٪`; } };
+  const work = async () => { while (urls.length) { const u = urls.shift(); try { if (!(await c.match(new URL(u, location.href).href))) { const r = await fetch(u); if (r.ok) await c.put(new URL(u, location.href).href, r); else failed++; } } catch { failed++; } done++; btn.textContent = `${tr("جارٍ التنزيل…")} ${Math.round((done / 342) * 100)}${tr("٪")}`; } };
   await Promise.all([work(), work(), work(), work()]);
-  toast(failed ? 'تعذّر تنزيل بعض الملفات؛ أعد المحاولة' : 'المصحف والتفسير محفوظان للعمل دون اتصال', failed ? '' : 'gold');
+  toast(failed ? tr("تعذّر تنزيل بعض الملفات؛ أعد المحاولة") : tr("المصحف والتفسير محفوظان للعمل دون اتصال"), failed ? '' : 'gold');
   go(location.hash);
 }

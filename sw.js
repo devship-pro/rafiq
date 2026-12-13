@@ -1,9 +1,10 @@
 // Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v12';
+const VERSION = 'v13';
 const SHELL = `rafiq-shell-${VERSION}`;
 const DATA = 'rafiq-data-v1';
 const FILES = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css',
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/calm.css',
+  'js/landscape.js', 'js/locale.js', 'js/messages.js', 'js/preferences.js',
   'js/start-picker.js', 'js/workshop.js', 'js/practice.js', 'data/pairs-hafs.json', 'data/pairs-warsh.json',
   'js/memory-map.js', 'js/themes.js', 'js/miniatures.js',
   'js/main.js', 'js/install.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',

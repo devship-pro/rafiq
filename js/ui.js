@@ -1,3 +1,4 @@
+import { tr, lang, locale } from './locale.js';
 // Small UI toolkit: escaping, icons, toasts, sheets, formatting.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +52,7 @@ const P = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
 };
-export const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
+export const icon = (n, cls = '') => `<svg class="ic ${cls} ${/^chev[LR]$/.test(n) ? 'arrow' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
 export function toast(msg, tone = '') {
   const host = $('#toasts');
@@ -64,10 +65,10 @@ export function toast(msg, tone = '') {
 }
 
 /** modal sheet; returns {el, close}. content is HTML; onMount(el, close) */
-export function sheet(html, { onMount, onClose, label = 'نافذة', wide = false } = {}) {
+export function sheet(html, { onMount, onClose, label = tr("نافذة"), wide = false } = {}) {
   const back = document.createElement('div');
   back.className = 'sheet-back';
-  back.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}"><button class="icon-btn sheet-x" data-close aria-label="إغلاق">${icon('x')}</button>${html}</div>`;
+  back.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}"><button class="icon-btn sheet-x" data-close aria-label="${tr("إغلاق")}">${icon('x')}</button>${html}</div>`;
   const prevFocus = document.activeElement;
   document.body.append(back);
   requestAnimationFrame(() => back.classList.add('in'));
@@ -89,10 +90,10 @@ export function sheet(html, { onMount, onClose, label = 'نافذة', wide = fal
   return { el, close };
 }
 
-export function confirmSheet(title, text, okLabel = 'تأكيد', danger = false) {
+export function confirmSheet(title, text, okLabel = tr("تأكيد"), danger = false) {
   return new Promise((res) => {
     let done = false;
-    const s = sheet(`<h2 class="sheet-title">${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="row gap end mt"><button class="btn ghost" data-close>تراجع</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okLabel)}</button></div>`, {
+    const s = sheet(`<h2 class="sheet-title">${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="row gap end mt"><button class="btn ghost" data-close>${tr("تراجع")}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okLabel)}</button></div>`, {
       label: title,
       onMount: (el, close) => el.querySelector('[data-ok]').addEventListener('click', () => { done = true; res(true); close(); }),
     });
@@ -102,44 +103,46 @@ export function confirmSheet(title, text, okLabel = 'تأكيد', danger = false
 }
 
 // formatting
-const nf = new Intl.NumberFormat('ar-MA');
+const nf = new Intl.NumberFormat(locale);
 export const num = (n) => nf.format(Math.round(n));
-export const pct = (x) => `${nf.format(Math.round(x * 1000) / 10)}٪`;
+export const pct = (x) => `${nf.format(Math.round(x * 1000) / 10)}${tr("٪")}`;
 export function dateLabel(s, opts = { day: 'numeric', month: 'long' }) {
   const [y, m, d] = s.split('-').map(Number);
-  return new Intl.DateTimeFormat('ar-MA', opts).format(new Date(y, m - 1, d));
+  return new Intl.DateTimeFormat(locale, opts).format(new Date(y, m - 1, d));
 }
-export const hijri = () => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch { return ''; } };
-export const gregorian = () => new Intl.DateTimeFormat('ar-MA', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+export const hijri = () => { try { return new Intl.DateTimeFormat(lang + '-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch { return ''; } };
+export const gregorian = () => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 export function minutes(n) {
+  if (lang !== 'ar' && n >= 1) return num(n) + ' min';
   n = Math.max(0, Math.round(n));
-  if (n < 1) return 'أقل من دقيقة';
-  if (n === 1) return 'دقيقة';
-  if (n === 2) return 'دقيقتان';
-  if (n <= 10) return `${num(n)} دقائق`;
-  if (n < 60) return `${num(n)} دقيقة`;
+  if (n < 1) return tr("أقل من دقيقة");
+  if (n === 1) return tr("دقيقة");
+  if (n === 2) return tr("دقيقتان");
+  if (n <= 10) return `${num(n)} ${tr("دقائق")}`;
+  if (n < 60) return `${num(n)} ${tr("دقيقة")}`;
   const h = Math.floor(n / 60), m = n % 60;
-  return `${countWord(h, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')}${m === 30 ? ' ونصف' : m === 15 ? ' وربع' : m ? ' و' + minutes(m) : ''}`;
+  return `${countWord(h, tr("ساعة"), tr("ساعتان"), tr("ساعات"), tr("ساعة"))}${m === 30 ? ` ${tr("ونصف")}` : m === 15 ? ` ${tr("وربع")}` : m ? ` ${tr("و")}` + minutes(m) : ''}`;
 }
 export function daysWord(n) {
-  if (n === 0) return 'اليوم';
-  if (n === 1) return 'غداً';
-  if (n === 2) return 'بعد يومين';
-  if (n <= 10) return `بعد ${num(n)} أيام`;
-  return `بعد ${num(n)} يوماً`;
+  if (n === 0) return tr("اليوم");
+  if (n === 1) return tr("غداً");
+  if (n === 2) return tr("بعد يومين");
+  if (n <= 10) return `${tr("بعد")} ${num(n)} ${tr("أيام")}`;
+  return `${tr("بعد")} ${num(n)} ${tr("يوماً")}`;
 }
 /** Arabic counted noun: countWord(n, 'ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة') */
 export function countWord(n, one, two, few, many) {
+  if (lang !== 'ar') return n === 1 ? one : n === 2 ? two : num(n) + ' ' + few;
   if (n === 0) return `${num(0)} ${many}`;
   if (n === 1) return one;
   if (n === 2) return two;
   const r = n % 100;
   return `${num(n)} ${r >= 3 && r <= 10 ? few : many}`;
 }
-export function versesWord(n) { return countWord(n, 'آية واحدة', 'آيتان', 'آيات', 'آية'); }
-export function timesWord(n) { return countWord(n, 'مرة', 'مرتان', 'مرات', 'مرة'); }
+export function versesWord(n) { return countWord(n, tr("آية واحدة"), tr("آيتان"), tr("آيات"), tr("آية")); }
+export function timesWord(n) { return countWord(n, tr("مرة"), tr("مرتان"), tr("مرات"), tr("مرة")); }
 
-export const fileSize = (b) => (b >= 1048576 ? `${nf.format(Math.round(b / 104857.6) / 10)} م.ب` : `${num(Math.max(1, b / 1024))} ك.ب`);
+export const fileSize = (b) => (b >= 1048576 ? `${nf.format(Math.round(b / 104857.6) / 10)} ${tr("م.ب")}` : `${num(Math.max(1, b / 1024))} ${tr("ك.ب")}`);
 /** 75 -> 1:15 */
 export function clock(sec) {
   sec = Math.max(0, Math.round(sec || 0));

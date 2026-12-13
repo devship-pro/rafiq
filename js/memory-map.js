@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 import { themes } from './themes.js';
 import { miniature } from './miniatures.js';
 import { fold, surahName, RIWAYA, words } from './quran.js';
@@ -115,14 +116,14 @@ export function mapStops({ s, riwaya, a1, a2 }, verses, individual = false) {
 }
 
 const range = (a,b) => a === b ? num(a) : `<bdi dir="ltr">${num(a)}–${num(b)}</bdi>`;
-const ayat = (a,b) => (a === b ? 'الآية ' : 'الآيات ') + range(a,b);
+const ayat = (a,b) => (a === b ? `${tr("الآية")} ` : `${tr("الآيات")} `) + range(a,b);
 
 export function mapButton(p, verses, blind = false) {
   const stops = mapStops(p, verses);
   const pictures = (stops.length === 1 && p.a2 > p.a1 ? mapStops(p, verses, true) : stops).slice(0,3);
   return `<button type="button" class="map-open mb" data-map aria-haspopup="dialog">
     <span class="map-sample">${pictures.map(x => miniature(x.kind)).join('')}</span>
-    <span class="grow"><b>خريطة المعاني</b><small>${blind ? 'تذكّر بالرسوم فقط' : 'اربط الرسوم بتسلسل الآيات'}</small></span>${icon('chevL')}</button>`;
+    <span class="grow"><b>${tr("خريطة المعاني")}</b><small>${blind ? tr("تذكّر بالرسوم فقط") : tr("اربط الرسوم بتسلسل الآيات")}</small></span>${icon('chevL')}</button>`;
 }
 
 // Page boundaries follow the plan's rule: use the opening page of each complete ayah.
@@ -137,7 +138,7 @@ export function pageParts(verses) {
 
 export function openMap(passage, verses, { blind = false, focus = passage.a1, pages, onReveal, single = false } = {}) {
   const { s, riwaya } = passage;
-  const label = 'خريطة المعاني';
+  const label = tr("خريطة المعاني");
   let p, topics, stops, cur, individual, shown, answer, revision = 0;
   const batch = 8;
   function selectRange(part, a) {
@@ -169,24 +170,24 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
         const page = verses[p.a1-1].p;
         const last = verses[p.a2-1];
         const pager = pages?.length > 1
-          ? `<select data-page aria-label="صفحة السورة">${pages.map(x => `<option value="${x.page}" ${x.page === page ? 'selected' : ''}>صفحة ${num(x.page)}</option>`).join('')}</select>`
-          : `صفحة ${range(page,last.pe ?? last.p)}`;
+          ? `<select data-page aria-label="${tr("صفحة السورة")}">${pages.map(x => `<option value="${x.page}" ${x.page === page ? 'selected' : ''}>${tr("صفحة")} ${num(x.page)}</option>`).join('')}</select>`
+          : `${tr("صفحة")} ${range(page,last.pe ?? last.p)}`;
         root.innerHTML = `
-          <div class="row gap-s wrap small muted"><b>سورة ${esc(surahName(s))}</b> · ${ayat(p.a1,p.a2)} · ${RIWAYA[riwaya]} · ${pager}</div>
+          <div class="row gap-s wrap small muted"><b>${tr("سورة")} ${esc(surahName(s))}</b> · ${ayat(p.a1,p.a2)} · ${RIWAYA[riwaya]} · ${pager}</div>
           <div class="map-tools row wrap between gap-s">
             ${p.a1 !== p.a2 ? `<div class="map-switch">
-              <button data-mode="topics" aria-pressed="${!individual}">حسب الموضوع</button>
-              <button data-mode="verses" aria-pressed="${individual}">معنى كل آية</button></div>` : ''}
-            ${onReveal ? '<span class="tiny gold">التسميع دون نظر</span>' : `<button class="btn sm ${blind ? 'teal' : 'ghost'}" data-blind aria-pressed="${blind}">${icon(blind ? 'eye' : 'eyeOff')}${blind ? 'أظهر الكل' : 'اختبر نفسك'}</button>`}
+              <button data-mode="topics" aria-pressed="${!individual}">${tr("حسب الموضوع")}</button>
+              <button data-mode="verses" aria-pressed="${individual}">${tr("معنى كل آية")}</button></div>` : ''}
+            ${onReveal ? `<span class="tiny gold">${tr("التسميع دون نظر")}</span>` : `<button class="btn sm ${blind ? 'teal' : 'ghost'}" data-blind aria-pressed="${blind}">${icon(blind ? 'eye' : 'eyeOff')}${blind ? tr("أظهر الكل") : tr("اختبر نفسك")}</button>`}
           </div>
-          <p class="tiny muted">${blind ? 'سمّع من الرسم، ثم اضغط عليه لكشف التلميح.' : individual ? 'اتبع المسار من اليمين واضغط على رسم الآية لقراءة معناها.' : 'اتبع المسار من اليمين واضغط على رسم لقراءة آياته.'}</p>
+          <p class="tiny muted">${blind ? `${tr("سمّع من الرسم، ثم اضغط عليه لكشف التلميح")}.` : individual ? `${tr("اتبع المسار من اليمين واضغط على رسم الآية لقراءة معناها")}.` : `${tr("اتبع المسار من اليمين واضغط على رسم لقراءة آياته")}.`}</p>
           <div class="map-land" style="--cols:${cols}">
             ${items.map((x,i) => {
               const j = start+i, show = !blind || shown.has(j);
               const col = i < cols ? i + 1 : 2*cols - i;
               return `<button class="map-node${i >= cols ? ' return-leg' : ''}${i === cols-1 && items.length > cols ? ' turn' : ''}" data-stop="${j}" style="grid-column:${col};grid-row:${i < cols ? 1 : 2}" aria-pressed="${cur === j}">
                 <span class="map-orb">${miniature(x.kind)}<span class="map-number">${range(x.a1,x.a2)}</span></span>
-                ${show ? (x.word && !onReveal ? `<span class="map-word">${esc(x.word)}</span>` : `<span>${esc(x.title)}</span>`) : '<span class="sr">كشف التلميح</span>'}
+                ${show ? (x.word && !onReveal ? `<span class="map-word">${esc(x.word)}</span>` : `<span>${esc(x.title)}</span>`) : `<span class="sr">${tr("كشف التلميح")}</span>`}
               </button>`;
             }).join('')}
           </div>
@@ -195,28 +196,28 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
             return `<button class="chip" data-batch="${at}" aria-pressed="${at === start}">${ayat(stops[at].a1, stops[Math.min(at + batch, stops.length)-1].a2)}</button>`;
           }).join('')}</div>` : ''}
           <div class="map-nav row between gap-s">
-            <button class="icon-btn" data-move="-1" aria-label="المحطة السابقة" ${cur === 0 ? 'disabled' : ''}>${icon('chevR')}</button>
-            <div class="center" aria-live="polite"><p class="tiny muted">المحطة ${num(cur+1)} من ${num(stops.length)} · ${ayat(stop.a1,stop.a2)}</p>
-            ${visible ? `${individual ? '<span class="tiny muted">ضمن موضوع: </span>' : ''}<b class="gold">${esc(stop.title)}</b>` : '<button class="btn sm ghost" data-hint>اكشف التلميح</button>'}</div>
-            <button class="icon-btn" data-move="1" aria-label="المحطة التالية" ${cur === stops.length-1 ? 'disabled' : ''}>${icon('chevL')}</button>
+            <button class="icon-btn" data-move="-1" aria-label="${tr("المحطة السابقة")}" ${cur === 0 ? 'disabled' : ''}>${icon('chevR')}</button>
+            <div class="center" aria-live="polite"><p class="tiny muted">${tr("المحطة")} ${num(cur+1)} ${tr("من")} ${num(stops.length)} · ${ayat(stop.a1,stop.a2)}</p>
+            ${visible ? `${individual ? `<span class="tiny muted">${tr("ضمن موضوع")}: </span>` : ''}<b class="gold">${esc(stop.title)}</b>` : `<button class="btn sm ghost" data-hint>${tr("اكشف التلميح")}</button>`}</div>
+            <button class="icon-btn" data-move="1" aria-label="${tr("المحطة التالية")}" ${cur === stops.length-1 ? 'disabled' : ''}>${icon('chevL')}</button>
           </div>
-          ${blind && !answer ? `<button class="btn teal block mt-s" data-answer>${onReveal ? 'اكشف النص وسجّل الكشف في المحاولة' : 'تحقّق من التلاوة'}</button>` : `
+          ${blind && !answer ? `<button class="btn teal block mt-s" data-answer>${onReveal ? tr("اكشف النص وسجّل الكشف في المحاولة") : tr("تحقّق من التلاوة")}</button>` : `
             <div class="map-reading"><p class="q sm">${verses.slice(stop.a1-1,stop.a2).map((v,i) => esc(v.t)+' '+mark(stop.a1+i)).join(' ')}</p>
-              <details class="mt-s" ${individual && !blind ? 'open' : ''}><summary class="teal small">${individual ? 'معنى الآية — ' : ''}${TAFSIR_SRC}</summary><div data-explain></div></details></div>`}
-          <p class="tiny muted mt-s">الرسوم والعناوين مفاتيح لتذكّر السياق العام، وقد يمتد الموضوع إلى آيات مجاورة. راجع التفسير لفهم الآيات.</p>`;
+              <details class="mt-s" ${individual && !blind ? 'open' : ''}><summary class="teal small">${individual ? `${tr("معنى الآية")} — ` : ''}${TAFSIR_SRC}</summary><div data-explain></div></details></div>`}
+          <p class="tiny muted mt-s">${tr("الرسوم والعناوين مفاتيح لتذكّر السياق العام، وقد يمتد الموضوع إلى آيات مجاورة. راجع التفسير لفهم الآيات")}.</p>`;
         const details = root.querySelector('details');
         if (details) details.ontoggle = explain;
         if (details?.open) explain();
         async function explain() {
           const box = details.querySelector('[data-explain]');
           if (!details.open || box.hasChildNodes()) return;
-          box.textContent = 'جارٍ التحميل…';
+          box.textContent = tr("جارٍ التحميل…");
           try {
             const groups = await tafsirGroups(riwaya,s,stop.a1,stop.a2);
             if (stamp !== revision) return;
             box.innerHTML = groups.map(g => `<p class="tiny muted mt-s">${ayat(g.verses[0],g.verses.at(-1))}</p>${tafsirHTML(g,riwaya)}`).join('');
           } catch {
-            box.textContent = 'التفسير غير متاح حالياً. أعد فتحه عند الاتصال.';
+            box.textContent = `${tr("التفسير غير متاح حالياً. أعد فتحه عند الاتصال")}.`;
           }
         }
         if (focusSelector) {

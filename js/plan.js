@@ -1,54 +1,55 @@
+import { tr } from './locale.js';
 // Memorisation plan: settings, coverage (no double counting), daily assignment, stats and advice.
 import { state, setKV, put, uid, rev } from './db.js';
 import { count, loadSurah, linesOf, surahOrder, surahLines, getMeta, juzRanges, surahName, totalVerses } from './quran.js';
 import { today, addDays, diffDays, passageStatus, priority, newSrs, DEFAULT_INTERVALS } from './srs.js';
 
 export const AMOUNTS = [
-  { id: 'a1', kind: 'ayat', n: 1, label: 'آية واحدة' },
-  { id: 'a3', kind: 'ayat', n: 3, label: 'ثلاث آيات' },
-  { id: 'q', kind: 'lines', n: 4, label: 'ربع صفحة' },
-  { id: 'a5', kind: 'ayat', n: 5, label: 'خمس آيات' },
-  { id: 'h', kind: 'lines', n: 8, label: 'نصف صفحة' },
-  { id: 'tq', kind: 'lines', n: 11, label: 'ثلاثة أرباع صفحة' },
-  { id: 'p', kind: 'lines', n: 15, label: 'قدر صفحة (١٥ سطراً)' },
-  { id: 'pg', kind: 'page', n: 15, label: 'صفحة المصحف' },
+  { id: 'a1', kind: 'ayat', n: 1, label: tr("آية واحدة") },
+  { id: 'a3', kind: 'ayat', n: 3, label: tr("ثلاث آيات") },
+  { id: 'q', kind: 'lines', n: 4, label: tr("ربع صفحة") },
+  { id: 'a5', kind: 'ayat', n: 5, label: tr("خمس آيات") },
+  { id: 'h', kind: 'lines', n: 8, label: tr("نصف صفحة") },
+  { id: 'tq', kind: 'lines', n: 11, label: tr("ثلاثة أرباع صفحة") },
+  { id: 'p', kind: 'lines', n: 15, label: tr("قدر صفحة (١٥ سطراً)") },
+  { id: 'pg', kind: 'page', n: 15, label: tr("صفحة المصحف") },
 ];
 /** how a new passage is memorised */
 export const METHODS = [
-  { id: 'triple', label: 'الطريقة الثلاثية', short: 'استمع، اقرأ، سمّع، ثبّت', desc: 'صفحة من المصحف: استمع إليها من قارئ متقن، ثم اقرأها بالنظر، ثم سمّعها من ذاكرتك، ثم كررها مع الصلوات الخمس قبل الانتقال إلى ما بعدها. كل مرحلة بعدد مرات تحدده.' },
-  { id: 'guided', label: 'الجلسة الموجّهة', short: 'ثماني خطوات', desc: 'آية آية مع التفسير والمفردات، وإخفاء تدريجي، واختبار فهم، وتدبر.' },
+  { id: 'triple', label: tr("الطريقة الثلاثية"), short: tr("استمع، اقرأ، سمّع، ثبّت"), desc: `${tr("صفحة من المصحف: استمع إليها من قارئ متقن، ثم اقرأها بالنظر، ثم سمّعها من ذاكرتك، ثم كررها مع الصلوات الخمس قبل الانتقال إلى ما بعدها. كل مرحلة بعدد مرات تحدده")}.` },
+  { id: 'guided', label: tr("الجلسة الموجّهة"), short: tr("ثماني خطوات"), desc: `${tr("آية آية مع التفسير والمفردات، وإخفاء تدريجي، واختبار فهم، وتدبر")}.` },
 ];
 export const LEVELS = [
-  { id: 'new', label: 'مبتدئ', desc: 'أبدأ الحفظ لأول مرة أو منذ مدة طويلة', mpl: 5 },
-  { id: 'some', label: 'متوسط', desc: 'أحفظ بعض السور القصيرة', mpl: 4 },
-  { id: 'good', label: 'متقدم', desc: 'أحفظ أجزاء عدة وأعرف طريقة الحفظ', mpl: 3 },
-  { id: 'hafiz', label: 'مراجع', desc: 'أحفظ كثيراً وأريد التثبيت والإكمال', mpl: 2.5 },
+  { id: 'new', label: tr("مبتدئ"), desc: tr("أبدأ الحفظ لأول مرة أو منذ مدة طويلة"), mpl: 5 },
+  { id: 'some', label: tr("متوسط"), desc: tr("أحفظ بعض السور القصيرة"), mpl: 4 },
+  { id: 'good', label: tr("متقدم"), desc: tr("أحفظ أجزاء عدة وأعرف طريقة الحفظ"), mpl: 3 },
+  { id: 'hafiz', label: tr("مراجع"), desc: tr("أحفظ كثيراً وأريد التثبيت والإكمال"), mpl: 2.5 },
 ];
 /** ready-made orders. 'naba' is stored as a custom start, so older app versions on other devices follow it too */
 export const STARTS = [
-  { id: 'naba', label: 'جزء عمّ من سورة النبأ', desc: 'النبأ ثم النازعات حتى الناس، وبعدها من الفاتحة', startMode: 'custom', order: 'asc', start: { s: 78, a: 1 } },
-  { id: 'amma', label: 'جزء عمّ من سورة الناس', desc: 'الناس ثم الفلق صعوداً، من القصار إلى الطوال', startMode: 'amma', order: 'desc', start: { s: 114, a: 1 } },
-  { id: 'mushaf', label: 'من بداية المصحف', desc: 'الفاتحة ثم البقرة على ترتيب المصحف', startMode: 'mushaf', order: 'asc', start: { s: 1, a: 1 } },
+  { id: 'naba', label: tr("جزء عمّ من سورة النبأ"), desc: tr("النبأ ثم النازعات حتى الناس، وبعدها من الفاتحة"), startMode: 'custom', order: 'asc', start: { s: 78, a: 1 } },
+  { id: 'amma', label: tr("جزء عمّ من سورة الناس"), desc: tr("الناس ثم الفلق صعوداً، من القصار إلى الطوال"), startMode: 'amma', order: 'desc', start: { s: 114, a: 1 } },
+  { id: 'mushaf', label: tr("من بداية المصحف"), desc: tr("الفاتحة ثم البقرة على ترتيب المصحف"), startMode: 'mushaf', order: 'asc', start: { s: 1, a: 1 } },
 ];
 export const startId = (st) => (st.startMode !== 'custom' ? st.startMode : st.start.s === 78 && st.start.a === 1 && st.order === 'asc' ? 'naba' : 'custom');
 export const startPatch = (id) => { const { startMode, order, start } = STARTS.find((x) => x.id === id); return { startMode, order, start: { ...start } }; };
-export const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+export const DAYS = [tr("الأحد"), tr("الإثنين"), tr("الثلاثاء"), tr("الأربعاء"), tr("الخميس"), tr("الجمعة"), tr("السبت")];
 export const MANDATORY = [
-  { k: 'prevReview', label: 'مراجعة المحفوظ السابق', step: 0 },
-  { k: 'meaning', label: 'فهم المعنى العام', step: 1 },
-  { k: 'vocab', label: 'فهم المفردات الأساسية', step: 1 },
-  { k: 'listening', label: 'الاستماع وتصحيح القراءة', step: 2 },
-  { k: 'memorizeAll', label: 'حفظ جميع الآيات', step: 3 },
-  { k: 'linking', label: 'ربط الآيات ببعضها', step: 3 },
-  { k: 'quiz', label: 'اختبار الفهم', step: 4 },
-  { k: 'reciteBlind', label: 'التسميع دون النظر', step: 5 },
-  { k: 'selfEval', label: 'اجتياز التقييم الذاتي للحفظ', step: 5 },
-  { k: 'reflection', label: 'التدبر وكتابة فائدة', step: 6 },
-  { k: 'teacher', label: 'عرض التلاوة على معلم', step: 2 },
+  { k: 'prevReview', label: tr("مراجعة المحفوظ السابق"), step: 0 },
+  { k: 'meaning', label: tr("فهم المعنى العام"), step: 1 },
+  { k: 'vocab', label: tr("فهم المفردات الأساسية"), step: 1 },
+  { k: 'listening', label: tr("الاستماع وتصحيح القراءة"), step: 2 },
+  { k: 'memorizeAll', label: tr("حفظ جميع الآيات"), step: 3 },
+  { k: 'linking', label: tr("ربط الآيات ببعضها"), step: 3 },
+  { k: 'quiz', label: tr("اختبار الفهم"), step: 4 },
+  { k: 'reciteBlind', label: tr("التسميع دون النظر"), step: 5 },
+  { k: 'selfEval', label: tr("اجتياز التقييم الذاتي للحفظ"), step: 5 },
+  { k: 'reflection', label: tr("التدبر وكتابة فائدة"), step: 6 },
+  { k: 'teacher', label: tr("عرض التلاوة على معلم"), step: 2 },
 ];
 
 /** consolidation stage of the triple method: the page is recited from memory a set number of times with each prayer */
-export const PRAYERS = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+export const PRAYERS = [['fajr', tr("الفجر")], ['dhuhr', tr("الظهر")], ['asr', tr("العصر")], ['maghrib', tr("المغرب")], ['isha', tr("العشاء")]];
 export function prayerProgress(S, each = settings().triple.prayer) {
   const list = PRAYERS.map(([k, label]) => ({ k, label, n: Math.min(each, S?.tri?.pr?.[k]?.n || 0) }));
   const done = list.reduce((a, x) => a + x.n, 0), total = each * PRAYERS.length;
@@ -88,9 +89,9 @@ export const saveSettings = (patch) => setKV('settings', { ...settings(), ...pat
 export function amountLabel(a) {
   const known = AMOUNTS.find((x) => x.id === a.id);
   if (known) return known.label;
-  if (a.kind === 'page') return 'صفحة المصحف';
-  if (a.kind === 'ayat') return a.n === 1 ? 'آية واحدة' : a.n === 2 ? 'آيتان' : `${a.n} ${a.n <= 10 ? 'آيات' : 'آية'}`;
-  return a.n === 1 ? 'سطر واحد' : `${a.n} ${a.n <= 10 ? 'أسطر' : 'سطراً'}`;
+  if (a.kind === 'page') return tr("صفحة المصحف");
+  if (a.kind === 'ayat') return a.n === 1 ? tr("آية واحدة") : a.n === 2 ? tr("آيتان") : `${a.n} ${a.n <= 10 ? tr("آيات") : tr("آية")}`;
+  return a.n === 1 ? tr("سطر واحد") : `${a.n} ${a.n <= 10 ? tr("أسطر") : tr("سطراً")}`;
 }
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS[0];
 
@@ -104,11 +105,11 @@ export function recommendAmount(minutes, level) {
 // ---------- passages & coverage ----------
 export const passagesOf = (riwaya = settings().riwaya) => [...state.passages.values()].filter((p) => p.riwaya === riwaya);
 export const STATUS = [
-  { k: 0, id: 'none', label: 'لم يبدأ الحفظ' },
-  { k: 1, id: 'learning', label: 'قيد الحفظ' },
-  { k: 2, id: 'recent', label: 'محفوظ حديثاً' },
-  { k: 3, id: 'weak', label: 'يحتاج إلى تثبيت' },
-  { k: 4, id: 'stable', label: 'محفوظ مستقر' },
+  { k: 0, id: 'none', label: tr("لم يبدأ الحفظ") },
+  { k: 1, id: 'learning', label: tr("قيد الحفظ") },
+  { k: 2, id: 'recent', label: tr("محفوظ حديثاً") },
+  { k: 3, id: 'weak', label: tr("يحتاج إلى تثبيت") },
+  { k: 4, id: 'stable', label: tr("محفوظ مستقر") },
 ];
 const SK = { learning: 1, recent: 2, weak: 3, stable: 4 };
 
@@ -371,26 +372,26 @@ export function advice() {
   const away = lastActive ? diffDays(day, lastActive) : 0;
 
   if (away >= 3 && mem.length) {
-    out.push({ id: 'away-' + lastActive, tone: 'calm', title: 'مرحباً بعودتك', text: `مضت ${away} ${away <= 10 ? 'أيام' : 'يوماً'} منذ آخر جلسة، وهذا يحدث. محفوظك كله ما زال هنا.${overdue.length > 3 ? ' يمكن توزيع المراجعات المتأخرة على الأيام القادمة بدل تكدّسها اليوم.' : ''}`, actions: overdue.length > 3 ? [{ id: 'spread', label: 'وزّع المتأخر على الأيام القادمة' }, { id: 'reviewDay', label: 'اجعل اليوم للمراجعة فقط' }] : [{ id: 'reviewDay', label: 'اجعل اليوم للمراجعة فقط' }] });
+    out.push({ id: 'away-' + lastActive, tone: 'calm', title: tr("مرحباً بعودتك"), text: `${tr("مضت")} ${away} ${away <= 10 ? tr("أيام") : tr("يوماً")} ${tr("منذ آخر جلسة، وهذا يحدث. محفوظك كله ما زال هنا")}.${overdue.length > 3 ? ` ${tr("يمكن توزيع المراجعات المتأخرة على الأيام القادمة بدل تكدّسها اليوم")}.` : ''}`, actions: overdue.length > 3 ? [{ id: 'spread', label: tr("وزّع المتأخر على الأيام القادمة") }, { id: 'reviewDay', label: tr("اجعل اليوم للمراجعة فقط") }] : [{ id: 'reviewDay', label: tr("اجعل اليوم للمراجعة فقط") }] });
   }
   const load = reviewMinutes(due);
   if (due.length && (load > st.minutes * 0.7 || overdue.length >= 8) && state.kv.skipNewOn !== day && !st.paused) {
-    out.push({ id: 'load-' + day, tone: 'warn', title: 'المراجعات كثيرة اليوم', text: `تحتاج المراجعات المستحقة نحو ${load} دقيقة من وقتك (${st.minutes} دقيقة). نقترح يوم تثبيت بلا حفظ جديد، أو تخفيف المقدار مؤقتاً.`, actions: [{ id: 'reviewDay', label: 'يوم تثبيت اليوم' }, ...(st.amount.id !== 'a1' ? [{ id: 'reduce', label: 'خفّض المقدار' }] : [])] });
+    out.push({ id: 'load-' + day, tone: 'warn', title: tr("المراجعات كثيرة اليوم"), text: `${tr("تحتاج المراجعات المستحقة نحو")} ${load} ${tr("دقيقة من وقتك")} (${st.minutes} ${tr("دقيقة). نقترح يوم تثبيت بلا حفظ جديد، أو تخفيف المقدار مؤقتاً")}.`, actions: [{ id: 'reviewDay', label: tr("يوم تثبيت اليوم") }, ...(st.amount.id !== 'a1' ? [{ id: 'reduce', label: tr("خفّض المقدار") }] : [])] });
   }
   // performance of recent new passages: in-session final self-evaluation + first reviews
   const recentSessions = [...state.sessions.values()].filter((s) => s.completedAt).sort((a, b) => a.completedAt.localeCompare(b.completedAt)).slice(-5);
   const firstGrades = recentSessions.map((s) => { const p = state.passages.get(s.passageId); return p?.srs.history.find((h) => h.d > s.completedAt.slice(0, 10))?.g; }).filter((g) => g !== undefined);
   const weakCount = recentSessions.filter((s) => s.grade <= 1).length + firstGrades.filter((g) => g <= 1).length;
   if (recentSessions.length >= 3 && weakCount >= 3 && st.amount.id !== 'a1') {
-    out.push({ id: 'struggle-' + recentSessions[recentSessions.length - 1].id, tone: 'calm', title: 'خفّف لتثبت', text: 'الجلسات الأخيرة كانت صعبة على الحفظ. مقدار أصغر مع إتقان أفضل من مقدار أكبر يتفلّت.', actions: [{ id: 'reduce', label: 'خفّض المقدار' }] });
+    out.push({ id: 'struggle-' + recentSessions[recentSessions.length - 1].id, tone: 'calm', title: tr("خفّف لتثبت"), text: `${tr("الجلسات الأخيرة كانت صعبة على الحفظ. مقدار أصغر مع إتقان أفضل من مقدار أكبر يتفلّت")}.`, actions: [{ id: 'reduce', label: tr("خفّض المقدار") }] });
   }
   if (recentSessions.length >= 5 && recentSessions.every((s) => s.grade === 3 && s.sec <= st.minutes * 60 * 0.75) && firstGrades.length >= 3 && firstGrades.every((g) => g === 3) && st.amount.id !== 'p' && overdue.length === 0) {
-    out.push({ id: 'increase-' + recentSessions[recentSessions.length - 1].id, tone: 'gold', title: 'حفظك ثابت ومريح', text: 'أتممت الجلسات الأخيرة بإتقان وفي وقت أقل من المتاح. يمكنك زيادة المقدار قليلاً إن شئت.', actions: [{ id: 'increase', label: 'زد المقدار درجة' }] });
+    out.push({ id: 'increase-' + recentSessions[recentSessions.length - 1].id, tone: 'gold', title: tr("حفظك ثابت ومريح"), text: `${tr("أتممت الجلسات الأخيرة بإتقان وفي وقت أقل من المتاح. يمكنك زيادة المقدار قليلاً إن شئت")}.`, actions: [{ id: 'increase', label: tr("زد المقدار درجة") }] });
   }
   const forgot = mem.filter((p) => p.srs.lapses >= 3);
   if (forgot.length) {
     const p = forgot.sort((a, b) => b.srs.lapses - a.srs.lapses)[0];
-    out.push({ id: 'forgot-' + p.id + '-' + p.srs.lapses, tone: 'calm', title: 'مقطع يتكرر نسيانه', text: `«${rangeLabel(p)}» تكرر نسيانه ${p.srs.lapses} مرات. صار يُعرض عليك أكثر؛ وجلسة تثبيت قصيرة له الآن تفيد كثيراً.`, actions: [{ id: 'reinforce:' + p.id, label: 'ثبّته الآن' }] });
+    out.push({ id: 'forgot-' + p.id + '-' + p.srs.lapses, tone: 'calm', title: tr("مقطع يتكرر نسيانه"), text: `«${rangeLabel(p)}» ${tr("تكرر نسيانه")} ${p.srs.lapses} ${tr("مرات. صار يُعرض عليك أكثر؛ وجلسة تثبيت قصيرة له الآن تفيد كثيراً")}.`, actions: [{ id: 'reinforce:' + p.id, label: tr("ثبّته الآن") }] });
   }
   return out.filter((a) => !dismissed[a.id]);
 }

@@ -11,7 +11,17 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="رفيق القرآن">
 <link rel="preload" href="fonts/plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+try {
+  const root = document.documentElement;
+  const lang = localStorage.getItem('rafiq-language');
+  root.lang = ['en','fr'].includes(lang) ? lang : 'ar';
+  root.dir = root.lang === 'ar' ? 'rtl' : 'ltr';
+  root.dataset.theme = localStorage.getItem('rafiq-theme') === 'night' ? 'night' : 'day';
+} catch {}
+</script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/calm.css">
 </head>
 <body>
 <div class="glow a"></div><div class="glow b"></div>
@@ -21,7 +31,8 @@
   <nav class="nav" id="nav" aria-label="التنقل الرئيسي" hidden>
     <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><b>رفيق القرآن</b></div>
   </nav>
-  <main id="main" tabindex="-1"></main>
+  <div class="workspace"><header id="preferences"></header>
+  <main id="main" tabindex="-1"></main></div>
 </div>
 <span class="pill offline-pill" role="status">دون اتصال</span>
 <div id="toasts" aria-live="polite"></div>

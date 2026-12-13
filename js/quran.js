@@ -1,3 +1,4 @@
+import { tr, lang } from './locale.js';
 // Verified Quran data access. Text never mixes narrations: every call takes the riwaya explicitly.
 let meta;
 const cache = new Map();
@@ -11,8 +12,8 @@ export const surah = (n) => meta.surahs[n - 1];
 export const count = (riwaya, s) => meta.surahs[s - 1][riwaya === 'warsh' ? 'w' : 'h'].c;
 export const surahLines = (riwaya, s) => meta.surahs[s - 1][riwaya === 'warsh' ? 'w' : 'h'].ln;
 export const totalVerses = (riwaya) => meta.surahs.reduce((a, x) => a + x[riwaya === 'warsh' ? 'w' : 'h'].c, 0);
-export const surahName = (n) => meta.surahs[n - 1].ar;
-export const RIWAYA = { hafs: 'حفص عن عاصم', warsh: 'ورش عن نافع' };
+export const surahName = (n) => meta.surahs[n - 1][lang === 'ar' ? 'ar' : 'en'];
+export const RIWAYA = { hafs: tr("حفص عن عاصم"), warsh: tr("ورش عن نافع") };
 
 const pad = (n) => String(n).padStart(3, '0');
 async function getJSON(url) {
@@ -69,7 +70,7 @@ export const linesOf = (verses, a1, a2) => gl(verses[a2 - 1].pe ?? verses[a2 - 1
 
 // Arabic helpers
 export const plain = (t) => t.replace(/[ؐ-ًؚ-ٰٟۖ-ۭ࣓-ࣿـ]/g, '');
-export const fold = (t) => plain(t).replace(/[ٱأإآ]/g, 'ا').replace(/[ىےۍ]/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').toLowerCase().trim();
+export const fold = (t) => plain(t).replace(/[\u00c0-\u024f\u1e00-\u1eff]/g, c => c.normalize('NFD')[0]).replace(/[ٱأإآ]/g, 'ا').replace(/[ىےۍ]/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').toLowerCase().trim();
 const AR = '٠١٢٣٤٥٦٧٨٩';
 export const arNum = (n) => String(n).replace(/\d/g, (d) => AR[d]);
 /** quran-font words of a verse (keeps waqf marks attached to their word) */
@@ -85,5 +86,5 @@ export async function searchSurahs(q) {
   const f = fold(q);
   if (!f) return meta.surahs;
   const n = parseInt(q, 10);
-  return meta.surahs.filter((s) => fold(s.ar).includes(f) || s.en.toLowerCase().includes(f) || s.n === n);
+  return meta.surahs.filter((s) => fold(s.ar).includes(f) || fold(s.en).includes(f) || s.n === n);
 }

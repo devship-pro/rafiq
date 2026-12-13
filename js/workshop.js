@@ -1,18 +1,19 @@
+import { tr } from './locale.js';
 import { count, getMeta, loadPairs, loadSurah, RIWAYA, surahName, words } from './quran.js';
 import { state, put, uid } from './db.js';
 import { esc, icon, num, sheet, toast } from './ui.js';
 import { mark } from './verses.js';
 import { differences, windows, bridgePair } from './practice.js';
 
-const tabs = [['target','التركيز'], ['layers','المتشابهات'], ['link','الجسر'], ['moon','التسميع']];
+const tabs = [['target',tr("التركيز")], ['layers',tr("المتشابهات")], ['link',tr("الجسر")], ['moon',tr("التسميع")]];
 const ref = (s,a) => `${esc(surahName(s))} · ${num(a)}`;
 const btn = (action,text,cls='ghost') => `<button class="btn ${cls}" data-do="${action}">${text}</button>`;
 
 export function workshopButton(compact = false) {
-  if (compact) return `<button class="btn sm ghost" data-workshop aria-haspopup="dialog">${icon('target')} عدسة الحفظ</button>`;
+  if (compact) return `<button class="btn sm ghost" data-workshop aria-haspopup="dialog">${icon('target')} ${tr("عدسة الحفظ")}</button>`;
   return `<button class="lens-open" data-workshop aria-haspopup="dialog">
     <span class="lens-emblem">${icon('target')}</span>
-    <span class="grow"><b>عدسة الحفظ</b><small>ركّز في آية، ميّز المتشابهات واربط الصفحات</small></span>${icon('chevL')}</button>`;
+    <span class="grow"><b>${tr("عدسة الحفظ")}</b><small>${tr("ركّز في آية، ميّز المتشابهات واربط الصفحات")}</small></span>${icon('chevL')}</button>`;
 }
 
 export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, onSaved } = {}) {
@@ -23,9 +24,9 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
   const counterKey = ['rafiq-bridge',riwaya,s,bridge.from,bridge.to].join('-');
   let reps = 0;
   try { reps = Math.min(10, Math.max(0, parseInt(sessionStorage.getItem(counterKey),10) || 0)); } catch {}
-  const label = 'عدسة الحفظ';
+  const label = tr("عدسة الحفظ");
   const { el, close } = sheet(`<h2 class="sheet-title">${icon('target')} ${label}</h2>
-    <div class="small muted">${esc(surahName(s))} · ${a1 === a2 ? 'الآية '+num(a1) : 'الآيات <bdi dir="ltr">'+num(a1)+'–'+num(a2)+'</bdi>'} · ${RIWAYA[riwaya]}</div>
+    <div class="small muted">${esc(surahName(s))} · ${a1 === a2 ? `${tr("الآية")} `+num(a1) : `${tr("الآيات")} <bdi dir="ltr">`+num(a1)+'–'+num(a2)+'</bdi>'} · ${RIWAYA[riwaya]}</div>
     <div class="lens-tabs">${tabs.map(([ic,name],i)=>`<button data-mode="${i}">${icon(ic)}${name}</button>`).join('')}</div>
     <div data-exercise></div>`, {
     wide: true, label, onClose() {
@@ -39,9 +40,9 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
 
   function verseNav() {
     return `<div class="row between gap-s lens-nav">
-      <button class="icon-btn" data-delta="-1" aria-label="الآية السابقة" ${a === a1 ? 'disabled' : ''}>${icon('chevR')}</button>
-      <select data-ayah aria-label="آية التدريب">${verses.slice(a1-1,a2).map((_,i)=>`<option value="${i+a1}" ${i+a1 === a ? 'selected' : ''}>الآية ${num(i+a1)} · صفحة ${num(verses[i+a1-1].p)}</option>`).join('')}</select>
-      <button class="icon-btn" data-delta="1" aria-label="الآية التالية" ${a === a2 ? 'disabled' : ''}>${icon('chevL')}</button>
+      <button class="icon-btn" data-delta="-1" aria-label="${tr("الآية السابقة")}" ${a === a1 ? 'disabled' : ''}>${icon('chevR')}</button>
+      <select data-ayah aria-label="${tr("آية التدريب")}">${verses.slice(a1-1,a2).map((_,i)=>`<option value="${i+a1}" ${i+a1 === a ? 'selected' : ''}>${tr("الآية")} ${num(i+a1)} · ${tr("صفحة")} ${num(verses[i+a1-1].p)}</option>`).join('')}</select>
+      <button class="icon-btn" data-delta="1" aria-label="${tr("الآية التالية")}" ${a === a2 ? 'disabled' : ''}>${icon('chevL')}</button>
     </div>`;
   }
   function focusView() {
@@ -52,20 +53,20 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
     const hidden = phase === 'hidden', running = phase === 'count';
     const size = !v.pe || v.p === v.pe ? v.le-v.l+1 : 16-v.l;
     return `${verseNav()}
-      <p class="small muted center mb">${hidden ? 'تخيّل موضع الكلمتين ثم سمّع من ذاكرتك.' : 'انظر إلى أوّل كلمة وآخرها، ثم اختبر نفسك دون نظر.'}</p>
+      <p class="small muted center mb">${hidden ? `${tr("تخيّل موضع الكلمتين ثم سمّع من ذاكرتك")}.` : `${tr("انظر إلى أوّل كلمة وآخرها، ثم اختبر نفسك دون نظر")}.`}</p>
       <div class="lens-window">
-        <div class="lens-lines" aria-label="موضع الآية في الصفحة، تبدأ بالسطر ${num(v.l)}">${Array.from({length:15},(_,i)=>`<i class="${i+1>=v.l && i+1<v.l+size?'lit':''}"></i>`).join('')}</div>
-        <div class="grow center">${hidden ? `<div class="lens-hidden" role="status">${icon('eyeOff')}<p>حان دورك</p></div>` :
+        <div class="lens-lines" aria-label="${tr("موضع الآية في الصفحة، تبدأ بالسطر")} ${num(v.l)}">${Array.from({length:15},(_,i)=>`<i class="${i+1>=v.l && i+1<v.l+size?'lit':''}"></i>`).join('')}</div>
+        <div class="grow center">${hidden ? `<div class="lens-hidden" role="status">${icon('eyeOff')}<p>${tr("حان دورك")}</p></div>` :
           `<p class="q">${ws.map((w,i) => i===first||i===last ? `<span class="lens-edge">${esc(w)}</span>` : esc(w)).join(' ')} ${!split || part===chunks.length-1 ? mark(a) : ''}</p>`}
         </div>
       </div>
       ${chunks.length>1 ? `<div class="row wrap between gap-s mt-s">
-        ${btn('split',split?'الآية كاملة':'قسّم إلى أجزاء بصرية','sm ghost')}
-        ${split ? `<div class="row gap-s"><button class="icon-btn" data-part="-1" aria-label="الجزء السابق" ${!part?'disabled':''}>${icon('chevR')}</button><span class="tiny muted">جزء ${num(part+1)} من ${num(chunks.length)}</span><button class="icon-btn" data-part="1" aria-label="الجزء التالي" ${part===chunks.length-1?'disabled':''}>${icon('chevL')}</button></div>` : ''}</div>
-        ${split ? '<p class="tiny muted mt-s">تقسيم بصري للتذكّر فقط. اتّبع علامات الوقف في التلاوة.</p>' : ''}` : ''}
-      <div class="lens-actions">${hidden ? btn('look','أظهر وتحقّق','primary') : running ? btn('hide','أخفِ الآن · <span data-seconds>5</span>','primary')+btn('look','إلغاء') : btn('count',icon('clock')+' ركّز ٥ ثوانٍ','primary')+btn('hide',icon('eyeOff')+' أخفِ الآن')}</div>
+        ${btn('split',split?tr("الآية كاملة"):tr("قسّم إلى أجزاء بصرية"),'sm ghost')}
+        ${split ? `<div class="row gap-s"><button class="icon-btn" data-part="-1" aria-label="${tr("الجزء السابق")}" ${!part?'disabled':''}>${icon('chevR')}</button><span class="tiny muted">${tr("جزء")} ${num(part+1)} ${tr("من")} ${num(chunks.length)}</span><button class="icon-btn" data-part="1" aria-label="${tr("الجزء التالي")}" ${part===chunks.length-1?'disabled':''}>${icon('chevL')}</button></div>` : ''}</div>
+        ${split ? `<p class="tiny muted mt-s">${tr("تقسيم بصري للتذكّر فقط. اتّبع علامات الوقف في التلاوة")}.</p>` : ''}` : ''}
+      <div class="lens-actions">${hidden ? btn('look',tr("أظهر وتحقّق"),'primary') : running ? btn('hide',`${tr("أخفِ الآن")} · <span data-seconds>5</span>`,'primary')+btn('look',tr("إلغاء")) : btn('count',icon('clock')+` ${tr("ركّز ٥ ثوانٍ")}`,'primary')+btn('hide',icon('eyeOff')+` ${tr("أخفِ الآن")}`)}</div>
       ${running ? '<div class="bar mt-s"><i data-time style="width:100%"></i></div>' : ''}
-      ${hidden && a<a2 ? `<div class="center mt-s"><button class="link" data-delta="1">الآية التالية</button></div>` : ''}`;
+      ${hidden && a<a2 ? `<div class="center mt-s"><button class="link" data-delta="1">${tr("الآية التالية")}</button></div>` : ''}`;
   }
 
   function saved() {
@@ -87,12 +88,12 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
     suggestions = [...stored.map(n=>n.pair),...automatic].filter((x,i,all)=>all.findIndex(y=>same(x,y))===i);
     target ||= suggestions[0];
     const otherS = target?.s || s;
-    host.innerHTML = `<p class="small muted mb">${suggestions.length ? 'اختر آية محفوظة في دفترك أو مقترحة لتشابه الألفاظ.' : 'اختر آية أخرى للمقارنة من السورة نفسها أو من سورة أخرى.'}</p>
+    host.innerHTML = `<p class="small muted mb">${suggestions.length ? `${tr("اختر آية محفوظة في دفترك أو مقترحة لتشابه الألفاظ")}.` : `${tr("اختر آية أخرى للمقارنة من السورة نفسها أو من سورة أخرى")}.`}</p>
       <div class="row wrap gap-s">${suggestions.map((x,i)=>`<button class="chip" data-pair="${i}" aria-pressed="${!!same(x,target)}">${i<stored.length ? icon('bookmark') : ''}${ref(x.s,x.a)}</button>`).join('')}</div>
       <form class="lens-select mt-s">
-        <select aria-label="سورة المقارنة" data-other>${getMeta().surahs.map(x=>`<option value="${x.n}" ${x.n===otherS?'selected':''}>${x.n}. ${esc(x.ar)}</option>`).join('')}</select>
-        <input aria-label="رقم آية المقارنة" type="number" min="1" max="${count(riwaya,otherS)}" value="${target?.a ?? (a===1?2:1)}" required>
-        <button class="btn sm ghost" type="submit">قارِن</button>
+        <select aria-label="${tr("سورة المقارنة")}" data-other>${getMeta().surahs.map(x=>`<option value="${x.n}" ${x.n===otherS?'selected':''}>${x.n}. ${esc(surahName(x.n))}</option>`).join('')}</select>
+        <input aria-label="${tr("رقم آية المقارنة")}" type="number" min="1" max="${count(riwaya,otherS)}" value="${target?.a ?? (a===1?2:1)}" required>
+        <button class="btn sm ghost" type="submit">${tr("قارِن")}</button>
       </form>
       <div data-both></div>`;
     const both = host.querySelector('[data-both]');
@@ -103,7 +104,7 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
     let other;
     try { other = (await loadSurah(riwaya,target.s))[target.a-1]; }
     catch {
-      if (valid(stamp)) both.innerHTML = '<p class="small muted mt">تعذّر تحميل السورة. اختر سورة متاحة على الجهاز أو أعد المحاولة عند الاتصال.</p>';
+      if (valid(stamp)) both.innerHTML = `<p class="small muted mt">${tr("تعذّر تحميل السورة. اختر سورة متاحة على الجهاز أو أعد المحاولة عند الاتصال")}.</p>`;
       return;
     }
     if (!valid(stamp)) return;
@@ -118,40 +119,40 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
       <div class="lens-duo mt">${refs.map((x,i) => `<article class="verse-card">
         <h3>${ref(x.s,x.a)}</h3>
         <p class="q sm">${words(ts[i]).map((word,j) => !diff[i].has(j) ? esc(word)
-          : masked ? '<span class="lens-gap" aria-label="كلمة مخفية">•••</span>' : `<span class="lens-diff">${esc(word)}</span>`).join(' ')} ${mark(x.a)}</p>
+          : masked ? `<span class="lens-gap" aria-label="${tr("كلمة مخفية")}">•••</span>` : `<span class="lens-diff">${esc(word)}</span>`).join(' ')} ${mark(x.a)}</p>
       </article>`).join('')}</div>
-      ${identical ? '<p class="small muted mt-s">تطابقت الكلمات. استعن بسياق كل موضع لتتذكّره.</p>' :
-        `<div class="row wrap between gap-s mt-s"><span class="tiny muted">${masked?'سمّع الكلمات المخفية في كل موضع.':'الخطّ الملوّن يحدّد الكلمات المختلفة.'}</span>${btn('mask',masked?'اكشف الفروق':'اختبر الفروق','teal sm')}</div>`}
+      ${identical ? `<p class="small muted mt-s">${tr("تطابقت الكلمات. استعن بسياق كل موضع لتتذكّره")}.</p>` :
+        `<div class="row wrap between gap-s mt-s"><span class="tiny muted">${masked?`${tr("سمّع الكلمات المخفية في كل موضع")}.`:`${tr("الخطّ الملوّن يحدّد الكلمات المختلفة")}.`}</span>${btn('mask',masked?tr("اكشف الفروق"):tr("اختبر الفروق"),'teal sm')}</div>`}
       <div class="lens-note mt" ${masked?'hidden':''}>
-        ${videoPair ? '<p class="small gold mb">مفتاح الباء · في البقرة تتقدّم «به» على «لغير الله»، وفي النحل تتأخّر عنها.</p>' : ''}
-        <label class="field"><span>مفتاحي لتذكّر الفرق</span><textarea rows="2" placeholder="اربط الكلمة باسم السورة أو بما قبل الآية…" data-cue>${esc(cue || here?.text || '')}</textarea></label>
-        <div class="row end mt-s">${btn('save',icon('note')+(here?' تحديث الملاحظة':' حفظ في دفتر المتشابهات'),'teal sm')}</div>
+        ${videoPair ? `<p class="small gold mb">${tr("مفتاح الباء")} · ${tr("في البقرة تتقدّم «به» على «لغير الله»، وفي النحل تتأخّر عنها")}.</p>` : ''}
+        <label class="field"><span>${tr("مفتاحي لتذكّر الفرق")}</span><textarea rows="2" placeholder="${tr("اربط الكلمة باسم السورة أو بما قبل الآية…")}" data-cue>${esc(cue || here?.text || '')}</textarea></label>
+        <div class="row end mt-s">${btn('save',icon('note')+(here?` ${tr("تحديث الملاحظة")}`:` ${tr("حفظ في دفتر المتشابهات")}`),'teal sm')}</div>
       </div>`;
   }
 
   function bridgeView() {
     const { from, to, ending, nextPage, preview } = bridge;
-    const title = ending ? 'خاتمة السورة' : nextPage ? 'جسر الصفحتين' : 'جسر المقطعين';
-    return `<div class="row between gap"><h3 class="gold">${title}</h3><span class="pill teal">${num(reps)} من 10</span></div>
-      <p class="small muted mt-s">${ending ? 'هذه نهاية السورة. اربط الآيتين الأخيرتين.' : 'اقرأ نهاية وردك مع الآية التالية، ثم حاول الوصل دون نظر. تبقى الآية التالية خارج حساب الحفظ.'}</p>
+    const title = ending ? tr("خاتمة السورة") : nextPage ? tr("جسر الصفحتين") : tr("جسر المقطعين");
+    return `<div class="row between gap"><h3 class="gold">${title}</h3><span class="pill teal">${num(reps)} ${tr("من")} 10</span></div>
+      <p class="small muted mt-s">${ending ? `${tr("هذه نهاية السورة. اربط الآيتين الأخيرتين")}.` : `${tr("اقرأ نهاية وردك مع الآية التالية، ثم حاول الوصل دون نظر. تبقى الآية التالية خارج حساب الحفظ")}.`}</p>
       <div class="lens-bridge mt">${[from,to].map(x=>`<div>
-        <p class="tiny teal">صفحة ${num(verses[x-1].p)} · الآية ${num(x)} ${x<a1?'· قبل الورد':x>a2?'· بعد الورد':''}</p>
-        ${hideBridge ? '<p class="tiny muted mt-s">سمّع من ذاكرتك</p>' : `<p class="q sm">${esc(verses[x-1].t)} ${mark(x)}</p>`}
+        <p class="tiny teal">${tr("صفحة")} ${num(verses[x-1].p)} · ${tr("الآية")} ${num(x)} ${x<a1?`· ${tr("قبل الورد")}`:x>a2?`· ${tr("بعد الورد")}`:''}</p>
+        ${hideBridge ? `<p class="tiny muted mt-s">${tr("سمّع من ذاكرتك")}</p>` : `<p class="q sm">${esc(verses[x-1].t)} ${mark(x)}</p>`}
       </div>`).join('')}</div>
       <div class="lens-dots mt">${Array.from({length:10},(_,i)=>`<i class="${i<reps?'lit':''}"></i>`).join('')}</div>
-      <div class="lens-actions">${reps<10 ? btn('add',icon('plus')+' ربطتُهما مرة','primary') : btn('recall','سمّع دون نظر','primary')}
-      ${btn('toggle-bridge',hideBridge?'أظهر الآيتين':'أخفِ الآيتين')}${reps ? btn('undo','تراجع') : ''}${reps===10?btn('reset','جولة جديدة'):''}</div>
-      ${preview.length && !hideBridge ? `<details class="mt small muted" ${reps===10?'open':''}><summary>لمحة من الآية ${num(to+1)} · ماذا يأتي بعدها؟</summary><p class="q sm center">${esc(preview.join(' '))}${words(verses[to].t).filter(w=>w!=='۞').length>2?'…':''}</p></details>` : ''}`;
+      <div class="lens-actions">${reps<10 ? btn('add',icon('plus')+` ${tr("ربطتُهما مرة")}`,'primary') : btn('recall',tr("سمّع دون نظر"),'primary')}
+      ${btn('toggle-bridge',hideBridge?tr("أظهر الآيتين"):tr("أخفِ الآيتين"))}${reps ? btn('undo',tr("تراجع")) : ''}${reps===10?btn('reset',tr("جولة جديدة")):''}</div>
+      ${preview.length && !hideBridge ? `<details class="mt small muted" ${reps===10?'open':''}><summary>${tr("لمحة من الآية")} ${num(to+1)} · ${tr("ماذا يأتي بعدها؟")}</summary><p class="q sm center">${esc(preview.join(' '))}${words(verses[to].t).filter(w=>w!=='۞').length>2?'…':''}</p></details>` : ''}`;
   }
 
   function recallView() {
-    return checking ? `<div class="row between mb"><h3>راجع ما سمّعت</h3>${btn('recall','أخفِ النص','sm ghost')}</div>
+    return checking ? `<div class="row between mb"><h3>${tr("راجع ما سمّعت")}</h3>${btn('recall',tr("أخفِ النص"),'sm ghost')}</div>
       <p class="q sm">${verses.slice(a1-1,a2).map((v,i)=>esc(v.t)+' '+mark(a1+i)).join(' ')}</p>
-      <div class="lens-actions">${btn('restart','عُد إلى التركيز','teal')}${btn('finish','إنهاء التمرين')}</div>` :
-      `<div class="lens-away center">${icon('moon')}<h3>أبعد نظرك عن الشاشة</h3>
-        <p class="muted mt-s">سمّع الورد بصوت مسموع وأنت جالس أو أثناء مشي هادئ في مكان آمن. عُد للتحقّق حين تنتهي.</p>
-        <p class="tiny muted mt">يمكنك تلاوة ما حفظته في صلاتك أيضاً. هذا تمرين اختياري لا يُحتسب ضمن محاولات الجلسة.</p>
-        <div class="lens-actions">${btn('check',icon('eye')+' انتهيت، أظهر الورد','primary')}</div></div>`;
+      <div class="lens-actions">${btn('restart',tr("عُد إلى التركيز"),'teal')}${btn('finish',tr("إنهاء التمرين"))}</div>` :
+      `<div class="lens-away center">${icon('moon')}<h3>${tr("أبعد نظرك عن الشاشة")}</h3>
+        <p class="muted mt-s">${tr("سمّع الورد بصوت مسموع وأنت جالس أو أثناء مشي هادئ في مكان آمن. عُد للتحقّق حين تنتهي")}.</p>
+        <p class="tiny muted mt">${tr("يمكنك تلاوة ما حفظته في صلاتك أيضاً. هذا تمرين اختياري لا يُحتسب ضمن محاولات الجلسة")}.</p>
+        <div class="lens-actions">${btn('check',icon('eye')+` ${tr("انتهيت، أظهر الورد")}`,'primary')}</div></div>`;
   }
 
   function paint() {
@@ -172,7 +173,7 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
         },100);
       }
     } else if (mode===1) {
-      box.innerHTML = verseNav()+'<div data-pairs><p class="muted small">جارٍ البحث عن المتشابهات…</p></div>';
+      box.innerHTML = verseNav()+`<div data-pairs><p class="muted small">${tr("جارٍ البحث عن المتشابهات…")}</p></div>`;
       compare(stamp);
     } else box.innerHTML = mode===2 ? bridgeView() : recallView();
   }
@@ -182,7 +183,7 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
     paint();
   }
   function choosePair(next) {
-    if (next.s===s && next.a===a) return toast('اختر آية أخرى للمقارنة');
+    if (next.s===s && next.a===a) return toast(tr("اختر آية أخرى للمقارنة"));
     target=next; masked=false; cue='';
     paint();
   }
@@ -213,13 +214,13 @@ export function openWorkshop({ s, a1, a2, riwaya }, verses, { focus = a1, pair, 
     else if (d.do==='mask') masked=!masked;
     else if (d.do==='save') {
       const text = box.querySelector('[data-cue]').value.trim();
-      if (!text) return toast('اكتب مفتاحاً لتذكّر الفرق أولاً');
+      if (!text) return toast(tr("اكتب مفتاحاً لتذكّر الفرق أولاً"));
       const now = new Date().toISOString();
       button.disabled = true;
       await put('notes', { ...(note() || { id:uid(), createdAt:now }), updatedAt:now,
         cat:'similar', s, a1:a, a2:a, riwaya, pair:target, text });
       onSaved?.();
-      toast('حُفظ مفتاحك في دفتر المتشابهات');
+      toast(tr("حُفظ مفتاحك في دفتر المتشابهات"));
       if (closed) return;
     } else if (['undo','reset','add'].includes(d.do)) {
       reps = d.do==='reset'?0:Math.max(0,Math.min(10,reps+(d.do==='add'?1:-1)));
