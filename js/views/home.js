@@ -6,6 +6,7 @@ import { settings, saveSettings, todayAssignment, dueReviews, estimateSession, s
 import { today } from '../srs.js';
 import { icon, esc, num, pct, minutes, gregorian, hijri, ring, toast, versesWord } from '../ui.js';
 import { go } from '../main.js';
+import { installCard } from '../install.js';
 import { openStartPicker, startButton } from '../start-picker.js';
 
 function greeting() {
@@ -69,6 +70,7 @@ export async function render(root) {
   <header class="hello">
     <div><h1>${greeting()}</h1><p class="dates">${gregorian()}${hijri() ? ' · ' + hijri() : ''}</p></div>
   </header>
+  ${installCard()}
   ${advices.map((a) => `<div class="notice ${a.tone === 'warn' ? 'warn' : a.tone === 'gold' ? 'gold' : ''} mb" data-adv="${esc(a.id)}">${icon(a.tone === 'gold' ? 'star' : a.tone === 'warn' ? 'info' : 'moon')}<div class="grow"><b style="font-weight:500">${esc(a.title)}</b><p class="small mt-s">${esc(a.text)}</p><div class="row wrap gap-s mt-s">${a.actions.map((x) => `<button class="btn sm teal" data-advact="${esc(x.id)}">${esc(x.label)}</button>`).join('')}<button class="btn sm ghost" data-dismiss="${esc(a.id)}">ليس الآن</button></div></div></div>`).join('')}
   <div class="grid two">
     <section class="card hero" aria-labelledby="h-today">${orbitSvg(s.pct)}<h2 id="h-today" class="sr">حفظ اليوم</h2><div style="position:relative">${heroBody()}${assign && !active && !assign.resume ? `<div class="mt-s">${startButton()}</div>` : ''}${assign ? `<div class="study-tools">${mapButton({ ...assign, riwaya: st.riwaya }, assignedVerses)}${workshopButton()}</div>` : ''}</div></section>

@@ -3,6 +3,7 @@ import { loadMeta } from './quran.js';
 import { settings, logDay } from './plan.js';
 import { icon, toast, $ } from './ui.js';
 import { today } from './srs.js';
+import './install.js';
 import { startSky, applySky } from './sky.js';
 
 const NAV = [

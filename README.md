@@ -65,8 +65,10 @@ Then open **http://localhost:5173**.
 Any static server works too (the app is plain HTML/CSS/ES modules). A service worker needs `localhost` or HTTPS.
 
 ### Install as an app
-- **Desktop (Chrome/Edge):** open the page → install icon in the address bar → "Install".
-- **Phone:** host the folder on any HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages…), open it, then "Add to Home screen".
+Press **«ثبّت التطبيق»** (first screen, home page, or the top of الإعدادات). It needs HTTPS or `localhost`.
+- **Chrome / Edge / Samsung Internet:** opens the browser's own install window.
+- **iPhone and other browsers:** websites cannot install themselves there, so the button shows the exact steps.
+- **iPhone storage:** the installed app does not share data with Safari. Turn on sync first, then link the installed app with the code.
 
 ## What works offline
 | | Offline |

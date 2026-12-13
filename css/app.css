@@ -531,3 +531,9 @@ html.has-mini{--mini:66px}
 .now-keys{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:6px}
 .now-opts{justify-content:center}
 .two-col{grid-template-columns:1fr 1fr;gap:12px}
+.how{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:14px;counter-reset:how}
+.how li{display:flex;gap:12px;align-items:flex-start;counter-increment:how;line-height:1.9}
+.how li::before{content:counter(how);flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--goldbg);color:var(--gold);font-weight:500}
+.how b{font-weight:600}
+.how .ic{vertical-align:-5px;color:var(--gold)}
+.notice.notice .btn .ic{color:inherit;margin-top:0}

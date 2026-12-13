@@ -3,6 +3,7 @@ import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } 
 import { STARTS, startPatch, METHODS, AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
 import { icon, esc, toast, minutes, versesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
+import { installButton } from '../install.js';
 import { syncAvailable } from '../sync.js';
 
 const MINS = [10, 15, 20, 30, 45, 60, 90];
@@ -41,6 +42,7 @@ export async function render(root) {
         <div class="card tight"><b class="teal">احفظ</b><p class="small muted">خطوات متدرجة واسترجاع نشط</p></div>
         <div class="card tight"><b style="color:var(--blue)">ثبّت</b><p class="small muted">مراجعة متباعدة تتكيّف معك</p></div>
       </div>
+      ${installButton()}
       <p class="tiny muted mt">بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب${syncAvailable() ? "؛ والمزامنة بين أجهزتك اختيارية" : ""}.</p>
       ${syncAvailable() ? `<button class="link small mt" data-pair>تستخدم التطبيق على جهاز آخر؟ اربط هذا الجهاز</button>` : ''}
     </div>`,

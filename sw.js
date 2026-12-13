@@ -1,17 +1,17 @@
 // Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v11';
+const VERSION = 'v12';
 const SHELL = `rafiq-shell-${VERSION}`;
 const DATA = 'rafiq-data-v1';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/start-picker.js', 'js/workshop.js', 'js/practice.js', 'data/pairs-hafs.json', 'data/pairs-warsh.json',
   'js/memory-map.js', 'js/themes.js', 'js/miniatures.js',
-  'js/main.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',
+  'js/main.js', 'js/install.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',
   'js/views/onboarding.js', 'js/views/home.js', 'js/views/session.js', 'js/views/review.js', 'js/views/mushaf.js', 'js/views/progress.js', 'js/views/notebook.js', 'js/views/settings.js', 'js/views/sync.js', 'js/sync.js', 'js/sync-config.js', 'js/vendor/qrcode.js',
   'fonts/plex-ar-300.woff2', 'fonts/plex-ar-400.woff2', 'fonts/plex-ar-500.woff2', 'fonts/plex-ar-600.woff2',
   'fonts/plex-lat-300.woff2', 'fonts/plex-lat-400.woff2', 'fonts/plex-lat-500.woff2', 'fonts/plex-lat-600.woff2',
   'fonts/amiri-400.woff2', 'fonts/hafs18.woff2', 'fonts/warsh10.woff2',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'data/meta.json', 'data/hafs/001.json', 'data/warsh/001.json', 'data/tafsir/001.json',
 ];
 

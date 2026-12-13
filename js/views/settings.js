@@ -6,6 +6,7 @@ import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, countWord, timesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
+import { installSection } from '../install.js';
 import { syncSection, syncClick } from './sync.js';
 
 export async function render(root, params) {
@@ -18,6 +19,7 @@ export async function render(root, params) {
 
   root.innerHTML = `
   <div class="page-h"><div><h1>الإعدادات</h1><p>تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة.</p></div></div>
+  ${section('install', 'التطبيق على جهازك', 'phone', installSection())}
   ${section('method', 'طريقة الحفظ', 'layers', `
     <div class="stack" role="radiogroup" aria-label="طريقة الحفظ">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
     ${st.method === 'triple' ? `<div class="row wrap gap mt">${[['listen', 'الاستماع إلى القارئ'], ['read', 'القراءة بالنظر'], ['recite', 'التسميع دون نظر'], ['prayer', 'التسميع مع كل صلاة']].map(([k, l]) => `<div class="field"><span class="small">${l}</span><div class="stepper"><button data-tri="${k}:-1" aria-label="أقل">${icon('minus')}</button><output>${num(st.triple[k])}</output><button data-tri="${k}:1" aria-label="أكثر">${icon('plus')}</button></div></div>`).join('')}</div>
