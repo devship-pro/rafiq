@@ -7,41 +7,68 @@ import { mark, tafsirGroups, tafsirHTML, TAFSIR_SRC } from './verses.js';
 // A literal word in the selected reading can serve as a smaller cue inside a long theme.
 // Keep the displayed word in its original script. Normalization is only for lookup.
 const symbols = {
+  question: 'عم يتساءلون يسألونك ويسألونك يستفتونك أدراك ادريك يستنبئونك سئلت سيلت',
+  pair: 'أزواجا أزوجا أزواج زوجين زوجان الأزواج الأزوج الشفع',
+  sleep: 'نومكم سباتا نوم منامكم المضاجع رقود مرقدنا',
+  horn: 'الصور الناقور',
+  cup: 'كأس كأسا بكأس شرابا شراب الشراب رحيق يسقون تسقى يسقى يشربون أكواب كاس كاسا بكاس اكوب',
+  couch: 'الأرائك الأرايك سرر سررا فرش نمارق متكئين متكين',
+  camel: 'الإبل ناقة الناقة العشار بعير الهيم',
+  horse: 'العاديات العديت الخيل المغيرات المغيرت الصافنات الصفنت',
+  elephant: 'الفيل',
+  cattle: 'الأنعام الأنعم أنعامكم أنعمكم أنعامهم أنعمهم أنعاما أنعما بقرة البقرة البقر بقرات بقرت العجل عجلا الضأن الضان نعجة نعاجه الغنم غنمي',
+  grave: 'القبور المقابر أقبره قبره الأجداث الاجدث',
+  quake: 'زلزلت زلزالها زلزلة ترجف الراجفة الرجفة انشقت انفطرت رجت رجا القارعة دكت دكا دكة',
+  chain: 'سلاسل سلسلا سلسل سلسلة الأغلال الأغلل أغلالا أغللا الأصفاد وثاقه يوثق أنكالا',
+  garment: 'لباسا لباس لباسهم لباسهما ثياب ثيابهم ثيابكم ثيابك حرير حريرا سندس سرابيل سرابيلهم قميصه بقميصي المزمل المدثر',
+  pillars: 'العماد',
+  gift: 'اليتيم يتيما اليتامى اليتمى المسكين مسكينا مسكين المساكين السائل السايل للسائلين الماعون الزكاة الزكوة زكاة زكوة صدقة',
+  moth: 'الفراش كالفراش',
+  shield: 'أعوذ أعيذها استعذ عذت معاذ لبوس',
+  stones: 'حجارة بحجارة الحجارة الصخر صخرة الصخرة',
+  fish: 'الحوت حوت حوتهما حيتانهم',
+  staff: 'عصاي عصاك عصاه',
+  drop: 'نطفة علق علقة الدم دم دما الدماء',
+  eye: 'ينظرون أبصارها أبصارهم أبصرهم أبصاركم أبصركم الأبصار الأبصر عينين تنظرون فلينظر لترونها لترون يره ناظرة',
+  speech: 'النبأ نبأ قل قالوا يقولون يقولوا قولوا لسانا لسانك بلسانك حديث الحديث',
   quill: 'القلم بالقلم أقلامهم أقلام يكتب اكتبوه فاكتبوه',
-  lock: 'ختم أقفالها أقفال',
+  lock: 'موصدة ختم أقفالها أقفال',
   meal: 'طعام الطعام طعاما يطعمون إطعام المائدة مائدة',
   birds: 'الطير طير طيرا الهدهد',
   knot: 'العقد حبل الحبل',
   web: 'العنكبوت',
   caravan: 'العير عير ركب الركب رحلة سيارة السيارة',
   ship: 'فلك الفلك سفينة السفينة سفينتهم الجوار',
-  waves: 'البحر بحر البحرين بحرين اليم الموج موج أمواج الأنهار أنهار',
+  waves: 'البحار البحر بحر البحرين بحرين اليم الموج موج أمواج الأنهار أنهار',
   storm: 'البرق الرعد برق رعد صواعق الصواعق الريح ريح الصيحة صاعقة الصاعقة الرياح',
   well: 'الجب بئر عيون عينا عيونها',
-  palm: 'نخل النخل النخلة نخيل النخيل رطب رطبا الأعناب أعناب تين التين الزيتون',
-  seed: 'نباتا نبات شجرة الشجرة الحرث حرث زرع الزرع سنابل حبة الثمر الثمرات ثمرات',
-  garden: 'الجنة جنات جنتين جنتان الجنتين الفردوس جنة روضة روضات',
-  rain: 'المطر الغيث ماء الماء سحاب السحاب رحمته رحمة الرحمة رحمتنا',
-  peaks: 'الجبال الجبل جبل جبال رواسي الطور الصفا المروة الأرض أرض',
-  moon: 'الليل ليلة ليلا ليل القمر الأهلة',
-  dawn: 'الشمس النهار نهارا الفجر الصبح الضحى مشرق المشرق المغرب ضياء',
-  stars: 'النجوم النجم نجوم كوكبا الكواكب البروج السماوات السموات السموت السماء',
-  flame: 'النار نار نارا الجحيم السعير جهنم سعيرا سقر الحريق',
+  palm: 'نخل النخل النخلة نخيل النخيل رطب رطبا عنبا أعنابا أعنبا فاكهة فكهة الفواكه الأعناب أعناب تين التين الزيتون',
+  seed: 'نباتا نبات حبا أنبتنا المرعى مرعاها مرعيها شجرة الشجرة الحرث حرث زرع الزرع سنابل حبة الثمر الثمرات ثمرات',
+  garden: 'حدائق حدايق جنت الجنت جنتي الجنة جنات جنتين جنتان الجنتين الفردوس جنة روضة روضات',
+  rain: 'المطر الغيث ماء الماء ماءها المعصرات المعصرت سحاب السحاب رحمته رحمة الرحمة رحمتنا',
+  peaks: 'الجبال الجبل جبل جبال رواسي الطور طور الصفا المروة العقبة',
+  earth: 'الأرض أرض أرضا بلد البلد مهادا مهدا بساطا',
+  moon: 'اليل اليل ليلها ليالي ليال قمرا الليل ليلة ليلا ليل القمر الأهلة',
+  dawn: 'شمسا ضحاها ضحيها سراجا الفلق الشفق صبحا مطلع شمس الشمس النهار نهارا الفجر الصبح الضحى مشرق المشرق المغرب ضياء',
+  stars: 'الطارق الثاقب الخنس الكنس شدادا كواكب بروجا بروج سماوات سموت النجوم النجم نجوم كوكبا الكواكب البروج السماوات السموات السموت السماء',
+  flame: 'لظى تلظى الحطمة حامية لهب حميما حميم جحيم النار نار نارا الجحيم السعير جهنم سعيرا سقر الحريق',
   gate: 'أبواب الأبواب الباب أبوابها باب بابا الفتح فتحا',
   village: 'القرية قرية القرى المدينة ديارهم الديار بيوت بيوتهم بيتا قرى الأهل أهله',
   kaaba: 'الكعبة القبلة الحج العمرة بكة مكة',
   fort: 'حصونهم الحصون جدارا بنيانا بنيان البنيان حصون أمانا',
   mosque: 'الصلاة الصلوة صلاتهم صلوتهم المساجد المسجد سجدا ساجدين يسجدون اعبدوا نعبد يعبدون',
-  heart: 'القلوب قلوبهم قلوبكم قلب قلبي قلبك قلبه قلبا الصدور صدورهم صدرك يحب تحبون الحب',
+  heart: 'الأفئدة الأفدة أفئدة أفدة صدور قلوبنا القلوب قلوبهم قلوبكم قلب قلبي قلبك قلبه قلبا الصدور صدورهم صدرك يحب تحبون الحب',
   coins: 'المال مال الأموال أموال أموالهم أموالكم ماله مالا ذهبا الذهب الفضة الكنز كنز ينفقون أنفقوا الصدقات الرزق',
   hourglass: 'الساعة الأجل أجل أجلهم الموت موت يموتون الموتى سنين العمر الدنيا',
-  scale: 'الميزان الموازين موازينه الحساب العدل القسط الدين الجزاء جزاء يحكم الحكم يحاسب القيامة',
+  scale: 'الفصل حسابا حسابهم موزينه الموزين مثقال الميزان الموازين موازينه الحساب العدل القسط الدين الجزاء جزاء يحكم الحكم يحاسب القيامة',
   scroll: 'الصحف صحفا عهد عهدا العهد الميثاق ميثاق ميثاقكم ميثاقهم عهدهم كتبنا كتب',
   lamp: 'النور نور نورا نوره مصباح منيرا الحكمة آية آيات آياتنا آياته آياتك البينات',
   book: 'الكتاب كتاب كتابا الكتب القرآن الفرقان الإنجيل التوراة الذكر كتبه',
   path: 'الطريق طريقا سبيل السبيل سبيله سبيلا الصراط صراط صراطا هدى الهدى يهدي المهتدين هداهم',
   fork: 'الضلال الضلالة الضللة الغي ضلال ضلالا ضلوا الشيطان الباطل',
 };
+// Frequent words give a picture only when the ayah holds nothing more concrete.
+const weak = new Set(['speech','eye']);
 const index = new Map();
 for (const [kind, terms] of Object.entries(symbols)) {
   for (const term of terms.split(' ')) index.set(fold(term), kind);
@@ -49,7 +76,7 @@ for (const [kind, terms] of Object.entries(symbols)) {
 
 function wordCue(t, theme) {
   const ws = words(t);
-  let alternative;
+  let alternative, faint;
   for (const word of ws) {
     const key = fold(word).replace(/[^ء-ي]/g, '');
     const base = key.replace(/^[وفب]/, '');
@@ -58,9 +85,10 @@ function wordCue(t, theme) {
     if (kind === 'garden' && /جِ/.test(word)) continue;
     if (!kind) continue;
     if (kind === theme.kind) return { kind, word };
-    alternative ||= { kind, word };
+    if (weak.has(kind)) faint ||= { kind, word };
+    else alternative ||= { kind, word };
   }
-  return alternative || { kind: theme.kind, word: ws.slice(0, 2).join(' ') + (ws.length > 2 ? '…' : '') };
+  return alternative || faint || { kind: theme.kind, word: ws.slice(0, 2).join(' ') + (ws.length > 2 ? '…' : '') };
 }
 
 // A Warsh ayah may span multiple Hafs ayat or share one with its neighbour.
@@ -107,7 +135,7 @@ export function pageParts(verses) {
   return pages;
 }
 
-export function openMap(passage, verses, { blind = false, focus = passage.a1, pages, onReveal } = {}) {
+export function openMap(passage, verses, { blind = false, focus = passage.a1, pages, onReveal, single = false } = {}) {
   const { s, riwaya } = passage;
   const label = 'خريطة المعاني';
   let p, topics, stops, cur, individual, shown, answer, revision = 0;
@@ -115,7 +143,7 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
   function selectRange(part, a) {
     p = { s, riwaya, a1: part.a1, a2: part.a2 };
     topics = mapStops(p, verses);
-    selectMode(topics.length === 1 && p.a1 !== p.a2, a);
+    selectMode(individual || (topics.length === 1 && p.a1 !== p.a2), a);
   }
   function selectMode(mode, a) {
     individual = mode;
@@ -125,6 +153,7 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
     answer = false;
   }
   selectRange(passage, focus);
+  if (single && !individual) selectMode(true, focus);
   sheet(`<h2 class="sheet-title gold">${label}</h2><div class="memory-map"></div>`, {
     label, wide: true,
     onMount(el) {
@@ -146,11 +175,11 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
           <div class="row gap-s wrap small muted"><b>سورة ${esc(surahName(s))}</b> · ${ayat(p.a1,p.a2)} · ${RIWAYA[riwaya]} · ${pager}</div>
           <div class="map-tools row wrap between gap-s">
             ${p.a1 !== p.a2 ? `<div class="map-switch">
-              <button data-mode="topics" aria-pressed="${!individual}">حسب المعنى</button>
-              <button data-mode="verses" aria-pressed="${individual}">آية آية</button></div>` : ''}
+              <button data-mode="topics" aria-pressed="${!individual}">حسب الموضوع</button>
+              <button data-mode="verses" aria-pressed="${individual}">معنى كل آية</button></div>` : ''}
             ${onReveal ? '<span class="tiny gold">التسميع دون نظر</span>' : `<button class="btn sm ${blind ? 'teal' : 'ghost'}" data-blind aria-pressed="${blind}">${icon(blind ? 'eye' : 'eyeOff')}${blind ? 'أظهر الكل' : 'اختبر نفسك'}</button>`}
           </div>
-          <p class="tiny muted">${blind ? 'سمّع من الرسم، ثم اضغط عليه لكشف التلميح.' : 'اتبع المسار من اليمين واضغط على رسم لقراءة آياته.'}</p>
+          <p class="tiny muted">${blind ? 'سمّع من الرسم، ثم اضغط عليه لكشف التلميح.' : individual ? 'اتبع المسار من اليمين واضغط على رسم الآية لقراءة معناها.' : 'اتبع المسار من اليمين واضغط على رسم لقراءة آياته.'}</p>
           <div class="map-land" style="--cols:${cols}">
             ${items.map((x,i) => {
               const j = start+i, show = !blind || shown.has(j);
@@ -168,17 +197,19 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
           <div class="map-nav row between gap-s">
             <button class="icon-btn" data-move="-1" aria-label="المحطة السابقة" ${cur === 0 ? 'disabled' : ''}>${icon('chevR')}</button>
             <div class="center" aria-live="polite"><p class="tiny muted">المحطة ${num(cur+1)} من ${num(stops.length)} · ${ayat(stop.a1,stop.a2)}</p>
-            ${visible ? `<b class="gold">${esc(stop.title)}</b>` : '<button class="btn sm ghost" data-hint>اكشف التلميح</button>'}</div>
+            ${visible ? `${individual ? '<span class="tiny muted">ضمن موضوع: </span>' : ''}<b class="gold">${esc(stop.title)}</b>` : '<button class="btn sm ghost" data-hint>اكشف التلميح</button>'}</div>
             <button class="icon-btn" data-move="1" aria-label="المحطة التالية" ${cur === stops.length-1 ? 'disabled' : ''}>${icon('chevL')}</button>
           </div>
           ${blind && !answer ? `<button class="btn teal block mt-s" data-answer>${onReveal ? 'اكشف النص وسجّل الكشف في المحاولة' : 'تحقّق من التلاوة'}</button>` : `
             <div class="map-reading"><p class="q sm">${verses.slice(stop.a1-1,stop.a2).map((v,i) => esc(v.t)+' '+mark(stop.a1+i)).join(' ')}</p>
-              <details class="mt-s"><summary class="teal small">${TAFSIR_SRC}</summary><div data-explain></div></details></div>`}
+              <details class="mt-s" ${individual && !blind ? 'open' : ''}><summary class="teal small">${individual ? 'معنى الآية — ' : ''}${TAFSIR_SRC}</summary><div data-explain></div></details></div>`}
           <p class="tiny muted mt-s">الرسوم والعناوين مفاتيح لتذكّر السياق العام، وقد يمتد الموضوع إلى آيات مجاورة. راجع التفسير لفهم الآيات.</p>`;
         const details = root.querySelector('details');
-        if (details) details.ontoggle = async () => {
+        if (details) details.ontoggle = explain;
+        if (details?.open) explain();
+        async function explain() {
           const box = details.querySelector('[data-explain]');
-          if (!details.open || box.childElementCount) return;
+          if (!details.open || box.hasChildNodes()) return;
           box.textContent = 'جارٍ التحميل…';
           try {
             const groups = await tafsirGroups(riwaya,s,stop.a1,stop.a2);
@@ -187,7 +218,7 @@ export function openMap(passage, verses, { blind = false, focus = passage.a1, pa
           } catch {
             box.textContent = 'التفسير غير متاح حالياً. أعد فتحه عند الاتصال.';
           }
-        };
+        }
         if (focusSelector) {
           const button = root.querySelector(focusSelector);
           const target = button && !button.disabled ? button : root.querySelector('[aria-pressed=true].map-node');

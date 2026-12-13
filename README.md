@@ -21,10 +21,10 @@ Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). 
 
 ## Illustrated memory maps
 
-Open **خريطة المعاني** from the daily assignment, either session method, a review or the Mushaf reader. In the reader, select a page in the current surah or tap a verse and choose **خريطة الصفحة**. A session always uses its assigned range, even if it starts mid-page.
+Open **خريطة المعاني** from the daily assignment, either session method, a review or the Mushaf reader. In the reader, select a page in the current surah or tap a verse and choose **خريطة معنى الآية**. A session always uses its assigned range, even if it starts mid-page.
 
-- **حسب المعنى** groups consecutive ayat by topic. Tap a drawing to read the verses and expand التفسير الميسر.
-- **آية آية** uses a matching word or the opening words of each ayah as a cue. A single theme spanning multiple ayat starts in this view.
+- **حسب الموضوع** groups consecutive ayat by topic. Tap a drawing to read the verses and expand التفسير الميسر.
+- **معنى كل آية** gives every ayah its own stop: a picture for a literal word in it (or the topic picture when no word matches), with its التفسير الميسر shown directly.
 - **اختبر نفسك** hides the text so you can recall the sequence from drawings. During a triple-method recitation attempt, revealing full text counts the ayat you uncovered once each. Looking at a drawing alone leaves the count unchanged.
 
 The Arabic titles and symbolic drawings are editorial memory aids. They describe the broader passage, which can extend beyond the selected ayat. They have not been reviewed by a scholar. Quran text and tafsir stay separate and use the existing reading and alignment data. The drawings and cue index are bundled for offline use.

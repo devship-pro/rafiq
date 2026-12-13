@@ -81,9 +81,9 @@ async function reader(root, s, focusA) {
     player.pause();
     openWorkshop({ ...part, s, riwaya: st.riwaya }, verses, { focus: a });
   }
-  function showMap(a) {
+  function showMap(a, single = false) {
     const part = pages.find(x => a >= x.a1 && a <= x.a2) || pages[0];
-    openMap({ ...part, s, riwaya: st.riwaya }, verses, { pages, focus: a });
+    openMap({ ...part, s, riwaya: st.riwaya }, verses, { pages, focus: a, single });
   }
   const groups = showTafsir ? await tafsirGroups(st.riwaya, s, 1, verses.length) : null;
   const notesFor = (a) => [...state.notes.values()].filter((x) => x.riwaya === st.riwaya && x.s === s && a >= x.a1 && a <= x.a2);
@@ -116,7 +116,7 @@ async function reader(root, s, focusA) {
       <div class="row wrap gap-s mt">
         <button class="btn sm teal" data-play>${icon('headphones')} استمع</button>
         ${a < verses.length ? `<button class="btn sm ghost" data-playfrom>${icon('play')} استمع من هنا</button>` : ''}
-        <button class="btn sm ghost" data-map>${icon('map')} خريطة الصفحة</button>${workshopButton(true)}
+        <button class="btn sm ghost" data-map>${icon('map')} خريطة معنى الآية</button>${workshopButton(true)}
         <button class="btn sm ghost" data-bm>${icon('bookmark')} ${isBm(s, a) ? 'أزل العلامة' : 'علامة'}</button>
         <button class="btn sm ghost" data-note>${icon('pen')} ملاحظة</button>
       </div>
@@ -129,7 +129,7 @@ async function reader(root, s, focusA) {
         el.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;
           if ('workshop' in b.dataset) { close(); return practice(a); }
-          if ('map' in b.dataset) { close(); return showMap(a); }
+          if ('map' in b.dataset) { close(); return showMap(a, true); }
           if (b.dataset.play !== undefined) player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: [a] });
           if (b.dataset.playfrom !== undefined) { close(); playFrom(a); }
           if (b.dataset.bm !== undefined) { await toggleBm(s, a); close(); paint(); }

@@ -33,7 +33,54 @@ const gate = path('#d09269','M20 78V37L50 14 80 37V78Z') + path(gold,'M25 77V40L
   path(teal,'M36 77V50Q36 40 50 33Q64 40 64 50V77Z') +
   path(mint,'M39 78V54Q39 45 50 38Q61 45 61 54V78Z') + line(ivory,'M21 44h11m36 0h11M20 70h12m36 0h12',3);
 const coin = (x,y) => place(x,y,1,path('#d38b4d','M0 0v6q16 9 32 0v-6Z')+path(gold,'M0 0Q14 -10 32 0Q18 10 0 0')+line(ivory,'M5 0q11 -4 21 0'));
+const flower = (x,y,k,c) => place(x,y,k,line(teal,'M0 4Q3 20 0 34M0 22Q-9 20 -11 12M0 26Q9 24 11 16',2.6)+
+  [0,72,144,216,288].map(r => `<ellipse cx="0" cy="-9" rx="5.5" ry="8.5" fill="${c}" transform="rotate(${r})"/>`).join('')+dot(0,0,5,gold));
+const tumbler = (x,y,k) => place(x,y,k,path('#c9d5ea','M-17 -18H17L12 20H-12Z')+path('#5cc3d8','M-14.6 -8H14.6L11 17H-11Z')+path(mint,'M-15 -8H15L14.5 -4H-14.5Z')+line(ivory,'M-9 -12L-7 12',2.4));
 const drawings = {
+  // pictures tied to literal words, used in the verse-by-verse map
+  earth: sun+land+place(25,72,.9,tree)+place(72,73,1.1,tree)+place(81,74,.7,tree)+line(mint,'M38 70q8 -4 15 0M44 82q9 -4 17 0',2.2),
+  question: line('#0f1b38','M65 37Q63 20 48 22Q32 25 35 40Q38 51 49 53Q55 56 54 66',13)+line(gold,'M65 35Q63 18 48 20Q32 23 35 38Q38 49 49 51Q55 54 54 64',8.5)+
+    dot(54,80,6,coral)+line(ivory,'M40 31Q43 26 49 25',2.4)+spark(75,56,5)+spark(24,60,4),
+  pair: land+flower(37,44,1.15,coral)+flower(63,40,1.15,ivory),
+  sleep: moon+path('#8c5a48','M14 46H20V82H14ZM80 58H86V82H80Z')+path(teal,'M18 63H84V74H18Z')+path(mint,'M36 57Q58 50 84 61V69H36Z')+
+    path(ivory,'M19 63Q18 53 27 53H35Q41 54 39 63Z')+line(gold,'M16 45H19M80 57H86',4)+line(teal,'M46 60Q60 56 78 62',2),
+  horn: path(gold,'M15 40Q47 58 84 22Q93 46 80 68Q50 66 17 48Z')+path('#c9834a','M16 44Q50 63 88 45Q87 58 80 68Q50 66 17 48Z')+
+    `<ellipse cx="83" cy="45" rx="7" ry="23" fill="#7d4433" transform="rotate(6 83 45)"/>`+line(ivory,'M36 46Q39 51 37 56M52 45Q56 53 53 61',2.6)+line(mint,'M27 70Q36 74 46 73M30 78Q42 83 55 80M36 26Q45 30 54 27',2.6),
+  eye: path(ivory,'M11 50Q50 13 89 50Q50 87 11 50Z')+dot(50,50,18,teal)+dot(50,50,15,'#2c8f93')+dot(50,50,8,dark)+dot(55,44,4,ivory)+
+    line(gold,'M11 50Q50 13 89 50M26 27l5 7M42 19l2 8M58 19l-2 8M74 27l-5 7',3.4),
+  speech: path('#1b2c57','M20 27H80Q88 27 88 35V61Q88 69 80 69H47L31 85V69H20Q12 69 12 61V35Q12 27 20 27Z')+
+    path(ivory,'M20 23H80Q88 23 88 31V57Q88 65 80 65H47L31 81V65H20Q12 65 12 57V31Q12 23 20 23Z')+line(teal,'M76 36H42M76 45H26M76 54H50',4)+dot(31,36,3.4,coral),
+  cup: tumbler(36,48,1.2)+tumbler(67,56,.9)+path('#b06a45','M14 72H86V78H14Z')+line(gold,'M14 72H86',2.4)+spark(66,27,5),
+  couch: path('#9c4b63','M16 44Q16 34 26 34H74Q84 34 84 44V66H16Z')+path(coral,'M22 41H78V60H22Z')+path('#c74d68','M12 50Q22 46 24 60H76Q78 46 88 50V72H12Z')+
+    path(gold,'M30 42L45 39 47 54 32 56ZM55 39L70 42 68 56 53 54Z')+line(ivory,'M34 47L43 46M57 46L66 47',2.2)+line(gold,'M19 72V80M81 72V80M13 71H87',3.6),
+  camel: sun+path('#e4aa6b','M6 72Q34 64 60 70T94 70Q80 97 50 95Q20 97 6 72')+
+    path('#8a5338','M21 35Q21 29 28 29L35 32Q37 35 33 37L31 38Q31 50 38 51Q44 50 48 41Q53 33 58 42Q62 49 70 50Q79 52 79 62L81 78H76L73 65L69 64L67 80H62L61 65Q52 67 46 64L44 80H39L38 63Q25 58 25 39Z')+
+    dot(28,33,1.3,ivory)+line('#8a5338','M78 54Q84 58 83 66',2.4)+path(coral,'M45 46Q53 34 61 47L59 56Q52 59 46 55Z')+line(gold,'M45 49Q53 45 61 50',2),
+  horse: sun+land+path('#7a4534','M17 40L28 27L29 22L33 26Q40 29 44 40Q55 45 70 42Q79 43 80 52Q85 61 92 63L85 66L90 74L86 76L77 64L72 60Q69 68 76 76L72 79Q62 70 62 61Q54 63 47 61L38 70L31 80L27 77L34 66L37 58Q33 52 32 42L22 46Z')+
+    path(dark,'M33 26Q44 27 48 41Q41 40 37 33ZM78 45Q90 43 94 54Q86 51 80 53Z')+dot(27,33,1.4,ivory)+line('#ffc76a','M14 84h11M36 86h14M60 84h13',3),
+  elephant: land+path('#8ea3c8','M30 34Q44 24 64 29Q84 33 84 54V79H72V64H56V79H44V62Q34 62 30 57Q27 66 25 73Q21 82 13 77L14 72Q19 74 20 65Q19 47 24 39Z')+
+    path('#6b81ab','M39 34Q53 33 52 48Q50 59 41 55Q35 48 39 34Z')+dot(29,43,1.8,dark)+path(ivory,'M27 56Q31 66 22 69Q27 63 24 57Z')+line('#6b81ab','M83 42Q90 50 88 60M46 76h8M74 76h8',2.4),
+  cattle: land+path('#f0dfc0','M30 39Q52 34 76 39Q84 42 84 55L83 78H76L74 62H51L49 78H42L40 60Q31 58 29 51L20 54Q13 52 15 45L22 37Z')+
+    path('#9b5f45','M53 37Q68 36 70 46Q62 57 52 48ZM75 39Q84 42 84 54Q76 52 75 39ZM15 45L22 37 27 40 20 54Q13 52 15 45')+
+    line(gold,'M22 37Q17 33 19 27M28 37Q30 32 35 32',3)+dot(24,43,1.5,dark)+line('#9b5f45','M84 44Q90 54 87 64',2.4),
+  grave: moon+land+path('#7f93b8','M33 72V47Q33 33 47 33T61 47V72Z')+path('#a9bad6','M36 72V48Q36 37 47 37T58 48V72Z')+line('#6b81ab','M42 50H53M42 56H53M44 62H51',2.6)+path('#1d3f5c','M22 72Q47 64 75 72L70 81H27Z')+place(76,75,.8,tree),
+  quake: path('#d98f63','M8 56L35 51 43 62 36 70 45 81 38 93Q14 86 8 56Z')+path('#a75f4d','M92 56L61 50 52 60 60 69 52 79 58 94Q85 87 92 56Z')+
+    path('#f0b57c','M8 56L35 51 43 62Q24 61 11 65ZM92 56L61 50 52 60Q75 59 90 64Z')+place(22,52,.7,path(gold,'M0 0V-22H16V0Z')+path(coral,'M-3 -22L8 -32 19 -22Z'))+
+    `<g transform="rotate(16 74 46)">${place(66,50,.7,path(gold,'M0 0V-22H16V0Z')+path(coral,'M-3 -22L8 -32 19 -22Z'))}</g>`+line(mint,'M45 20l5 9 -6 7 5 9M33 24l3 8M63 22l-3 8',2.6),
+  chain: [[26,34],[42,45],[58,56],[74,67]].map(([x,y],i) => `<ellipse cx="${x}" cy="${y}" rx="13" ry="8" fill="none" stroke="${i%2?'#c9d5ea':'#8ea3c8'}" stroke-width="5.5" transform="rotate(${i%2?12:58} ${x} ${y})"/>`).join('')+spark(72,30,5),
+  garment: path(teal,'M36 20L14 34 21 51 31 46V82H69V46L79 51 86 34 64 20Q50 32 36 20Z')+path(mint,'M36 20Q50 32 64 20L60 18Q50 25 40 18Z')+
+    line(gold,'M50 30V58M31 76H69M17 43L24 40M76 40L83 43',3)+dot(50,38,1.8,ivory)+dot(50,46,1.8,ivory)+line('#2f8f85','M38 60V74M62 60V74',2.4),
+  pillars: land+path(gold,'M14 30H86V37H14ZM14 25L50 12 86 25V30H14Z')+[20,40,60].map(x => path(ivory,`M${x} 37H${x+12}V74H${x}Z`)+line('#c9a66a',`M${x+4} 41V71M${x+8} 41V71`,1.8)).join('')+path(ivory,'M78 37H84V74H78Z')+path('#d29b5d','M12 74H88V81H12Z'),
+  gift: path('#b06a45','M27 46Q12 79 33 84H67Q88 79 73 46Z')+path('#d08a58','M31 46Q20 72 35 78H60Q42 66 45 46Z')+path(coral,'M30 38Q50 48 70 38L75 47Q50 57 25 47Z')+
+    dot(40,32,8,gold)+dot(54,27,8,'#ebac53')+dot(62,35,7,gold)+line(ivory,'M37 31l3 -3M51 26l3 -3',2)+path(ivory,'M50 79C33 67 42 56 50 65C58 56 67 67 50 79'),
+  moth: dot(66,28,15,'#ffc76a33')+dot(66,28,6,gold)+path(ivory,'M48 52Q24 22 15 39Q10 58 46 58ZM52 52Q75 33 84 49Q87 64 54 59Z')+path('#e6b98d','M46 58Q22 62 29 78Q42 83 49 61ZM53 60Q76 66 67 80Q56 82 51 62Z')+
+    dot(26,44,4.5,coral)+dot(75,52,4,coral)+line(dark,'M49 48Q52 58 50 72',5)+line(gold,'M48 48Q43 39 37 37M50 48Q52 40 57 37',2),
+  shield: path('#c9834a','M50 13Q66 25 84 25Q86 68 50 88Q14 68 16 25Q34 25 50 13Z')+path(teal,'M50 20Q64 30 78 31Q78 63 50 80Q22 63 22 31Q36 30 50 20Z')+path('#2f8f85','M50 20Q64 30 78 31Q78 63 50 80Z')+spark(50,50,18)+dot(50,50,4,gold),
+  stones: land+path('#8ea3c8','M20 74L24 58 38 52 50 60 52 75Z')+path('#b9c7e0','M24 58L38 52 50 60 36 65Z')+path('#6b81ab','M49 77L54 57 70 49 83 60 84 77Z')+path('#a3b5d6','M54 57L70 49 83 60 68 64Z')+path('#c9d5ea','M34 44L40 33 52 32 56 42 46 49Z')+path('#8ea3c8','M34 44L46 41 56 42 46 49Z'),
+  fish: water+path('#8fd0e0','M14 50Q37 24 64 46L86 33Q80 50 87 66L64 55Q38 76 14 50Z')+path('#4d9fbe','M14 50Q38 76 64 55L87 66Q82 59 81 50Q48 58 14 50Z')+dot(28,47,3.4,ivory)+dot(27,47,1.7,dark)+line(ivory,'M40 41Q46 49 40 58M50 41Q55 49 50 57',2.4)+dot(20,32,2.4,mint)+dot(26,24,1.7,mint),
+  staff: peaks+land+line('#7a4534','M35 88L58 30Q64 14 74 23Q80 33 70 38',8)+line('#d99a62','M35 87L58 29Q64 14 73 23Q79 32 70 37',4.4)+line(gold,'M47 53l7 3M44 61l7 3',2.6),
+  drop: path('#7fd0e6','M50 13Q80 50 73 67Q66 86 50 86T27 67Q20 50 50 13Z')+path('#3f97bb','M50 13Q80 50 73 67Q66 86 50 86Q72 62 50 13Z')+line(ivory,'M35 59Q35 73 46 77',4)+dot(38,50,2.6,ivory),
+
   lock: line(ivory,'M32 46V34A18 18 0 0 1 68 34V45',7) +
     path(gold,'M24 39H76V73Q50 84 24 73Z') + path('#d89253','M24 67Q48 74 76 67V73Q50 84 24 73Z') +
     dot(50,52,6,dark)+path(dark,'M47 55H53L56 65H44Z')+spark(66,28,6),
