@@ -9,4 +9,4 @@ for (const [file, name] of [['css/app.css', '--nav'], ['css/theme.css', '--ink']
 }
 const arabic = !['en', 'fr'].includes(document.documentElement.lang);
 const words = arabic ? Promise.resolve() : import('./messages.js').then((m) => { globalThis.rafiqMessages = m.default; });
-words.then(() => import('./main.js')).catch((e) => { console.error(e); window.startFailed?.(); });
+words.then(() => import('./main.js')).catch((e) => { console.error(e); window.startFailed?.(true); });

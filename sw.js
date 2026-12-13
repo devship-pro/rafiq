@@ -3,7 +3,7 @@
 // An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
 // FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
 /*stamp*/
-const VERSION = '15b693560f5b';
+const VERSION = '04b0d4029b45';
 const FILES = {
   'css/app.css': '7d74b5717a0c',
   'css/theme.css': 'f5eee555ffee',
@@ -29,7 +29,7 @@ const FILES = {
   'icons/icon-512.png': '3ee501d12c33',
   'icons/icon.svg': 'b350ebf17a72',
   'icons/maskable-512.png': '3f593fc61f97',
-  'index.html': '4f520647edb2',
+  'index.html': '213b99612a1e',
   'js/audio.js': '13e40e0f6ee0',
   'js/db.js': 'bb5931dbb5ee',
   'js/download-sheet.js': '862aee7f1232',
@@ -52,7 +52,7 @@ const FILES = {
   'js/sky.js': 'c90bb16a8d23',
   'js/srs.js': 'f371207d7857',
   'js/start-picker.js': '931e374852ba',
-  'js/start.js': 'f6f0cbab114f',
+  'js/start.js': '1cf9bb9a39fd',
   'js/sync-config.js': 'fc4c9415497c',
   'js/sync.js': '395d7d487c86',
   'js/themes.js': '1a42db466cd6',
@@ -115,8 +115,9 @@ async function install() {
     }
   };
   await Promise.all(Array.from({ length: 6 }, work));
-  // the first version with checked files replaces the old kind of worker at once
-  if ((await caches.keys()).some((k) => k.startsWith('rafiq-shell-'))) await self.skipWaiting();
+  // the first version with checked files replaces the old kind of worker at once.
+  // Not awaited: in Firefox that promise settles only after the install ends, so waiting for it here never finishes
+  if ((await caches.keys()).some((k) => k.startsWith('rafiq-shell-'))) self.skipWaiting();
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('message', (e) => { if (e.data === 'apply') self.skipWaiting(); });
@@ -126,9 +127,11 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 
 async function appFile(path, request) {
-  const c = await caches.open(APP), hit = await c.match(BASE + path);
-  if (hit) return hit;
-  try { const r = await download(path); await c.put(BASE + path, r.clone()); return r; } catch { return fetch(request); }
+  try {
+    const c = await caches.open(APP), hit = await c.match(BASE + path);
+    if (hit) return hit;
+    const r = await download(path); await c.put(BASE + path, r.clone()); return r;
+  } catch { return fetch(request); } // storage blocked or full: use the network
 }
 // Quran, tafsir and timings: kept the first time they are opened, and only when the file is complete
 async function dataFile(url, request) {

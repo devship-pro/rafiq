@@ -77,24 +77,34 @@ try {
   const box = document.getElementById('boot'), p = box.querySelector('p');
   const t = { ar: ['جارٍ التحميل…', 'الاتصال بطيء. بياناتك محفوظة على جهازك.', 'إعادة المحاولة'], en: ['Loading…', 'The connection is slow. Your data is safe on this device.', 'Try again'], fr: ['Chargement…', 'La connexion est lente. Vos données sont en sécurité sur cet appareil.', 'Réessayer'] }[document.documentElement.lang] || [];
   p.textContent = t[0];
-  window.startFailed = () => {
-    if (!box.isConnected || box.querySelector('button')) return;
+  // start again by itself, at most three times in two minutes
+  const again = () => {
+    let n = [];
+    try { n = JSON.parse(sessionStorage.getItem('rafiq-again') || '[]').filter((x) => Date.now() - x < 120000); } catch { /* none yet */ }
+    if (n.length >= 3) return false;
+    try { sessionStorage.setItem('rafiq-again', JSON.stringify([...n, Date.now()])); } catch { return false; }
+    setTimeout(() => location.reload(), 500 * (n.length + 1));
+    return true;
+  };
+  // a file did not load (true), or it is taking long (false)
+  window.startFailed = (broken) => {
+    if (!box.isConnected || box.querySelector('button') || (broken && navigator.onLine && again())) return;
     p.textContent = t[1];
     const b = document.createElement('button'); b.className = 'btn mt'; b.textContent = t[2]; b.onclick = () => location.reload(); box.append(b);
   };
-  setTimeout(startFailed, 15000);
+  setTimeout(() => startFailed(false), 15000);
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   // while developing, files come straight from the disk
   if (location.host === 'localhost:5173') { navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); return; }
   window.rafiqWorker = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   rafiqWorker.catch(() => {});
   // it fetches and checks every file. If the app has not started by then (a file arrived broken), start again from its copies
-  navigator.serviceWorker.ready.then(() => {
-    if (!box.isConnected || sessionStorage.getItem('rafiq-repaired')) return;
-    sessionStorage.setItem('rafiq-repaired', 1); location.reload();
-  }).catch(() => {});
+  navigator.serviceWorker.ready.then((r) => setTimeout(() => {
+    if (!box.isConnected || r.installing || Date.now() - (sessionStorage.getItem('rafiq-repaired') || 0) < 30000) return;
+    sessionStorage.setItem('rafiq-repaired', Date.now()); location.reload(); // apart from the tries above, which may be used up by now
+  }, 1500)).catch(() => {});
 })();
 </script>
-<script type="module" src="js/start.js" onerror="startFailed()"></script>
+<script type="module" src="js/start.js" onerror="startFailed(true)"></script>
 </body>
 </html>
