@@ -2,13 +2,14 @@ import { tr, locale } from '../locale.js';
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
-import { STARTS, startId, startPatch, settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage } from '../plan.js';
+import { STARTS, startId, startPatch, settings, saveSettings, METHODS, AMOUNTS, LEVELS, DAYS, MANDATORY, DEFAULTS, amountLabel, addPrior, passagesOf, learningPassage, coverage, rangeLabel } from '../plan.js';
 import { DEFAULT_INTERVALS } from '../srs.js';
 import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, countWord, timesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
 import { installSection } from '../install.js';
 import { appearance } from '../preferences.js';
+import { fitPassage, movePassage } from '../passage.js';
 import { syncSection, syncClick } from './sync.js';
 
 export async function render(root, params) {
@@ -37,7 +38,7 @@ export async function render(root, params) {
       <label class="field"><span class="tiny">${tr("ثم")}</span><select data-set="order"><option value="asc" ${st.order === 'asc' ? 'selected' : ''}>${tr("نحو آخر المصحف")}</option><option value="desc" ${st.order === 'desc' ? 'selected' : ''}>${tr("نحو أول المصحف")}</option></select></label></div>` : ''}
     <div class="field mt"><span>${tr("مقدار الحفظ اليومي")}</span><div class="chips">${AMOUNTS.map((a) => `<button class="chip" aria-pressed="${st.amount.id === a.id}" data-amount="${a.id}">${a.label}</button>`).join('')}<button class="chip" aria-pressed="${st.amount.id === 'ca'}" data-amount="ca">${tr("آيات مخصصة")}</button><button class="chip" aria-pressed="${st.amount.id === 'cl'}" data-amount="cl">${tr("أسطر مخصصة")}</button></div>
       ${amountIsCustom ? `<label class="field mt-s" style="max-width:240px"><span class="tiny">${st.amount.kind === 'ayat' ? tr("عدد الآيات") : tr("عدد الأسطر (الصفحة ١٥ سطراً)")}</span><input type="number" min="1" max="60" value="${st.amount.n}" data-set="amount.n"></label>` : ''}
-      <span class="tiny muted">${tr("الحالي")}: ${amountLabel(st.amount)}</span></div>
+      <span class="tiny muted">${tr("الحالي")}: ${amountLabel(st.amount)}${learningPassage(st.riwaya) ? ` · ${tr("المقطع الحالي")}: ${esc(rangeLabel(learningPassage(st.riwaya)))}` : ''}</span></div>
     <div class="grid halves mt">
       <label class="field"><span>${tr("الوقت المتاح يومياً")}</span><select data-set="minutes">${[10, 15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${st.minutes === m ? 'selected' : ''}>${minutes(m)}</option>`).join('')}</select></label>
       <label class="field"><span>${tr("مستوى الحفظ")}</span><select data-set="level">${LEVELS.map((l) => `<option value="${l.id}" ${st.level === l.id ? 'selected' : ''}>${l.label} — ${l.desc}</option>`).join('')}</select></label>
@@ -91,22 +92,26 @@ export async function render(root, params) {
 
   const set = async (patch, rerender = true) => { await saveSettings(patch); applyPrefs(); if (rerender) { const y = scrollY; await render(root, []); scrollTo(0, y); } };
 
+  // the open passage follows a new amount or starting point, and the page then shows the result
+  const setAmount = async (amount) => { await saveSettings({ amount }); await fitPassage(); await set({}); };
+  const setStart = async (patch) => { await saveSettings(patch); await movePassage(); await set({}); };
+
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const ds = b.dataset;
     if (await syncClick(b, async () => { const y = scrollY; await render(root, []); scrollTo(0, y); })) return;
     if (ds.riwaya && ds.riwaya !== st.riwaya) return switchRiwaya(ds.riwaya);
     if (ds.startmode === 'custom') { if (st.startMode !== 'custom') await set({ startMode: 'custom' }); root.querySelector('[data-set="start.s"]')?.focus(); return; }
-    if (ds.startmode) return set(startPatch(ds.startmode));
+    if (ds.startmode) return setStart(startPatch(ds.startmode));
     if (ds.amount) {
-      if (ds.amount === 'ca') return set({ amount: { id: 'ca', kind: 'ayat', n: st.amount.kind === 'ayat' ? st.amount.n : 7 } });
-      if (ds.amount === 'cl') return set({ amount: { id: 'cl', kind: 'lines', n: st.amount.kind === 'lines' ? st.amount.n : 6 } });
-      const a = AMOUNTS.find((x) => x.id === ds.amount); return set({ amount: { id: a.id, kind: a.kind, n: a.n } });
+      if (ds.amount === 'ca') return setAmount({ id: 'ca', kind: 'ayat', n: st.amount.kind === 'ayat' ? st.amount.n : 7 });
+      if (ds.amount === 'cl') return setAmount({ id: 'cl', kind: 'lines', n: st.amount.kind === 'lines' ? st.amount.n : 6 });
+      const a = AMOUNTS.find((x) => x.id === ds.amount); return setAmount({ id: a.id, kind: a.kind, n: a.n });
     }
     if (ds.days) { const [k, i] = ds.days.split(':'); const n = +i; const arr = st[k].includes(n) ? st[k].filter((x) => x !== n) : [...st[k], n].sort(); if (k === 'reviewDays' && !arr.length) return toast(tr("اترك يوماً واحداً على الأقل للمراجعة")); return set({ [k]: arr }); }
     if (ds.motion) return set({ motion: ds.motion });
     if (ds.method && ds.method !== st.method) {
-      if (ds.method === 'triple' && st.amount.kind !== 'page') { await set({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); toast(tr("صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ")); return; }
+      if (ds.method === 'triple' && !['page', 'surah'].includes(st.amount.kind)) { await saveSettings({ method: 'triple', amount: { id: 'pg', kind: 'page', n: 15 } }); await fitPassage(false); await set({}); toast(tr("صار المقدار اليومي صفحة المصحف؛ يمكنك تغييره من خطة الحفظ")); return; }
       return set({ method: ds.method });
     }
     if (ds.tri) { const [k, d] = ds.tri.split(':'); return set({ triple: { ...st.triple, [k]: Math.max(k === 'prayer' ? 0 : 1, Math.min(10, st.triple[k] + +d)) } }); }
@@ -143,9 +148,10 @@ export async function render(root, params) {
         if (sub === 's') next.a = 1;
         const max = count(st.riwaya, next.s);
         if (!(next.a >= 1 && next.a <= max)) { toast(`${tr("رقم الآية بين 1 و")}${max}`); return; }
-        return set({ start: next });
+        return setStart({ start: next });
       }
-      if (k === 'amount') { if (!(v >= 1 && v <= 60)) return toast(`${tr("أدخل رقماً بين 1 و")}60`); return set({ amount: { ...st.amount, n: v } }); }
+      if (k === 'amount') { if (!(v >= 1 && v <= 60)) return toast(`${tr("أدخل رقماً بين 1 و")}60`); return setAmount({ ...st.amount, n: v }); }
+      if (k === 'order') return setStart({ order: v });
       return set(sub ? { [k]: { ...st[k], [sub]: v } } : { [k]: v }, k !== 'notify');
     }
     if (ds.interval !== undefined) {

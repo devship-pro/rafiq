@@ -1,5 +1,5 @@
 // Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v14';
+const VERSION = 'v15';
 const SHELL = `rafiq-shell-${VERSION}`;
 const DATA = 'rafiq-data-v1';
 const FILES = [
@@ -7,7 +7,7 @@ const FILES = [
   'js/ornament.js', 'js/locale.js', 'js/messages.js', 'js/preferences.js',
   'js/start-picker.js', 'js/workshop.js', 'js/practice.js', 'data/pairs-hafs.json', 'data/pairs-warsh.json',
   'js/memory-map.js', 'js/themes.js', 'js/miniatures.js',
-  'js/main.js', 'js/install.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',
+  'js/main.js', 'js/install.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/passage.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',
   'js/views/onboarding.js', 'js/views/home.js', 'js/views/session.js', 'js/views/review.js', 'js/views/mushaf.js', 'js/views/progress.js', 'js/views/notebook.js', 'js/views/settings.js', 'js/views/sync.js', 'js/sync.js', 'js/sync-config.js', 'js/vendor/qrcode.js',
   'fonts/plex-ar-300.woff2', 'fonts/plex-ar-400.woff2', 'fonts/plex-ar-500.woff2', 'fonts/plex-ar-600.woff2',
   'fonts/plex-lat-300.woff2', 'fonts/plex-lat-400.woff2', 'fonts/plex-lat-500.woff2', 'fonts/plex-lat-600.woff2',

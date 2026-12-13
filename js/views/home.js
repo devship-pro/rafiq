@@ -9,6 +9,7 @@ import { today } from '../srs.js';
 import { icon, esc, num, pct, minutes, gregorian, hijri, ring, toast, versesWord } from '../ui.js';
 import { go } from '../main.js';
 import { installCard } from '../install.js';
+import { fitPassage } from '../passage.js';
 import { openStartPicker, startButton } from '../start-picker.js';
 
 function greeting() {
@@ -64,7 +65,7 @@ export async function render(root) {
 
   ${advices.map((a) => `<div class="notice ${a.tone === 'warn' ? 'warn' : a.tone === 'gold' ? 'gold' : ''} mb" data-adv="${esc(a.id)}">${icon(a.tone === 'gold' ? 'star' : a.tone === 'warn' ? 'info' : 'moon')}<div class="grow"><b style="font-weight:500">${esc(a.title)}</b><p class="small mt-s">${esc(a.text)}</p><div class="row wrap gap-s mt-s">${a.actions.map((x) => `<button class="btn sm teal" data-advact="${esc(x.id)}">${esc(x.label)}</button>`).join('')}<button class="btn sm ghost" data-dismiss="${esc(a.id)}">${tr("ليس الآن")}</button></div></div></div>`).join('')}
   <div class="grid two">
-    <section class="card hero lapis" aria-labelledby="h-today">${lattice()}<h2 id="h-today" class="sr">${tr("حفظ اليوم")}</h2><div class="hero-body">${heroBody()}${assign && !active && !assign.resume ? `<div class="mt-s">${startButton()}</div>` : ''}</div></section>
+    <section class="card hero lapis" aria-labelledby="h-today">${lattice()}<h2 id="h-today" class="sr">${tr("حفظ اليوم")}</h2><div class="hero-body">${heroBody()}${assign ? `<div class="mt-s">${startButton()}</div>` : ''}</div></section>
     <div class="today-side">
     <div class="card rhythm"><div class="row between small"><span class="muted">${tr("مداومتك هذا الأسبوع")}</span><span class="muted">${tr("أيام النشاط")}: ${num(week.filter((w) => w.active).length)} ${tr("من")} ${num(week.length)}</span></div>
       <div class="week mt-s">${week.map((w) => `<div><i class="${w.active ? 'on' : w.planned ? '' : 'off'} ${w.d === day ? 'today' : ''}" title="${w.active ? tr("يوم عمل") : ''}">${w.active ? icon("check") : num(Number(w.d.slice(-2)))}</i><span>${[tr("أحد"), tr("إثنين"), tr("ثلاثاء"), tr("أربعاء"), tr("خميس"), tr("جمعة"), tr("سبت")][w.dow]}</span></div>`).join('')}</div>
@@ -103,7 +104,7 @@ export async function render(root) {
     const adv = b.closest('[data-adv]').dataset.adv;
     if (a === 'reviewDay') { await setKV('skipNewOn', day); toast(tr("اليوم يوم تثبيت؛ الحفظ الجديد يعود غداً")); }
     else if (a === 'spread') { const n = spreadOverdue(); toast(`${tr("وُزّعت")} ${num(n)} ${tr("مراجعة على الأيام القادمة")}`); }
-    else if (a === 'reduce' || a === 'increase') { const next = stepAmount(a === 'reduce' ? -1 : 1); await saveSettings({ amount: next }); toast(`${tr("صار المقدار اليومي")}: ${amountLabel(next)}`); }
+    else if (a === 'reduce' || a === 'increase') { const next = stepAmount(a === 'reduce' ? -1 : 1); await saveSettings({ amount: next }); toast(`${tr("صار المقدار اليومي")}: ${amountLabel(next)}`); await fitPassage(); }
     else if (a.startsWith('reinforce:')) { go('#/review/' + a.split(':')[1]); return; }
     await setKV('dismissed', { ...(state.kv.dismissed || {}), [adv]: day });
     render(root);

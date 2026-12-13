@@ -2,6 +2,7 @@ import { tr } from './locale.js';
 // Choose where new memorisation starts: a ready-made order, or any surah.
 import { getMeta, surahName, count, fold } from './quran.js';
 import { STARTS, startId, startPatch, settings, saveSettings, coverage } from './plan.js';
+import { movePassage } from './passage.js';
 import { icon, esc, num, sheet, toast, versesWord } from './ui.js';
 
 export function openStartPicker(onDone) {
@@ -10,7 +11,7 @@ export function openStartPicker(onDone) {
   const cov = coverage(st.riwaya);
   const cur = startId(st);
   let order = cur === 'custom' ? st.order : 'asc', q = '';
-  const left = (s) => { const n = count(st.riwaya, s), c = cov.get(s); let k = n; if (c) for (const x of c) if (x) k--; return k; };
+  const left = (s) => { const n = count(st.riwaya, s), c = cov.get(s); let k = n; if (c) for (const x of c) if (x >= 2) k--; return k; };
   const rows = () => {
     const f = fold(q);
     return meta.surahs.filter((s) => !f || fold(s.ar).includes(f) || fold(s.en).includes(f) || String(s.n) === q.trim()).map((s) => {
@@ -28,7 +29,7 @@ export function openStartPicker(onDone) {
     <div class="surah-pick start-pick mt-s" data-rows>${rows()}</div>`, {
     label: tr("بداية الحفظ"),
     onMount: (el, close) => {
-      const save = async (patch, text) => { await saveSettings(patch); close(); toast(text); onDone?.(); };
+      const save = async (patch, text) => { await saveSettings(patch); close(); toast(text); await movePassage(); onDone?.(); };
       el.addEventListener('input', (e) => { if (e.target.dataset.q !== undefined) { q = e.target.value; el.querySelector('[data-rows]').innerHTML = rows(); } });
       el.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;

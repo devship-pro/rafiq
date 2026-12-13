@@ -130,6 +130,7 @@ css/app.css             layout and components (no colours of its own), reduced-m
 css/theme.css           day and night colours, the lapis panel, header controls
 js/ornament.js          drawn ornament: star lattice, surah-name band, opening medallion
 js/preferences.js       theme (day / night / match device) and language, kept per device
+js/passage.js           the open passage: create, resize, move; used by the session, Settings and home
 js/main.js              router, prefs, study-time tracking, SW registration
 js/db.js                IndexedDB stores + schema/migrations + backup validation
 js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normalization

@@ -4,11 +4,12 @@ import { openWorkshop, workshopButton } from '../workshop.js';
 import { mapButton, openMap } from '../memory-map.js';
 import { state, setKV, delKV, put, del, uid, onChange } from '../db.js';
 import { surahName, loadSurah, count, words, RIWAYA, surahOrder } from '../quran.js';
-import { settings, todayAssignment, createLearningPassage, rangeFrom, estimateSession, AMOUNTS, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage, PRAYERS, prayerProgress } from '../plan.js';
+import { settings, todayAssignment, createLearningPassage, rangeFrom, estimateSession, AMOUNTS, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage, PRAYERS, prayerProgress, coverage } from '../plan.js';
 import { schedule, newSrs, today, diffDays, GRADES } from '../srs.js';
 import { RECITERS, reciterOf, player, isPassageCached } from '../audio.js';
 import { downloadNow, downloadError } from '../download-sheet.js';
 import { verseHTML, tafsirGroups, tafsirHTML, TAFSIR_SRC, mark } from '../verses.js';
+import { freshTri, freshSession, restarts, confirmRestart, resizeSession } from '../passage.js';
 import { icon, esc, toast, sheet, confirmSheet, num, minutes, daysWord, timesWord, versesWord } from '../ui.js';
 import { go, setTracking } from '../main.js';
 
@@ -32,8 +33,6 @@ const triSteps = (N, U) => [
   ...(N.prayer ? [{ t: `${tr("ثبّتها مع الصلوات")}: ${timesWord(N.prayer * PRAYERS.length)}`, d: `${tr("سمّع")} ${U} ${tr("دون نظر")} ${timesWord(N.prayer)} ${tr("مع كل صلاة من الصلوات الخمس، ثم تنتقل إلى ما بعدها")}.` }] : []),
   STEPS[7],
 ];
-// pr: { prayer: { n, u } } — u is the time of its last change, so counts from two devices merge per prayer
-const freshTri = () => ({ listen: 0, read: 0, attempts: [], peek: [], checking: false, m: 0, h: 0, pr: {}, prCur: null });
 const PREV_GRADES = [
   { g: 3, label: tr("متقن") }, { g: 2, label: tr("متردد") }, { g: 1, label: tr("كثير الأخطاء") }, { g: 0, label: tr("لم أتذكر") },
 ];
@@ -50,20 +49,6 @@ const REFLECT = [
   { k: 'apply', q: tr("كيف يمكنني تطبيق ما تعلمته في حياتي؟"), cat: 'reflection' },
   { k: 'revisit', q: tr("هل هناك معنى أحتاج إلى مراجعته في التفسير؟"), cat: 'meaning' },
 ];
-
-function freshSession(p, prev, method = 'guided') {
-  return {
-    method, tri: freshTri(), mod: Date.now(),
-    id: uid(), passageId: p.id, riwaya: p.riwaya, s: p.s, a1: p.a1, a2: p.a2, startedAt: new Date().toISOString(), sec: 0, step: 0,
-    prev: { passageId: prev?.id || null, grade: null, srsBefore: prev ? prev.srs : null, reinforce: 0, revealed: [], showAll: false },
-    meaning: { understood: false, vocabDone: false, topic: '', explain: '' },
-    listen: { listened: false, readAlong: false, teacher: false, fullPlays: 0, repeatEach: 1, repeatAll: 1, rate: 1 },
-    memo: { cur: p.a1, v: {}, linkedUpTo: p.a1, linked: false, hide: 0 },
-    quiz: { answers: {}, showTafsir: false },
-    test: { mode: 'full', shown: 0, forgotten: [], mistakes: 0, hesitations: 0, grade: null, rnd: null, rndShown: false, clozeSeed: 1, clozeRevealed: [] },
-    reflect: { answers: {}, noteIds: {} },
-  };
-}
 
 /** the passage memorised just before the new one: the latest session, else the nearest earlier passage in plan order */
 function previousPassage(riwaya, cur) {
@@ -121,6 +106,7 @@ export async function render(root, params) {
   const N = st.triple;
   const whole = S.a1 === 1 && S.a2 === verses.length;
   const pageRun = !whole && (S.a1 === 1 || verses[S.a1 - 2].p !== verses[S.a1 - 1].p) && (S.a2 === verses.length || verses[S.a2].p !== verses[S.a2 - 1].p) && verses[S.a1 - 1].p === verses[S.a2 - 1].p;
+  const rest = !whole && S.a2 === verses.length && verses[S.a1 - 1].p !== verses[S.a2 - 1].p;
   const U = whole ? tr("السورة") : pageRun ? tr("الصفحة") : tr("الآيات");
   const STEPS_ = TRI ? triSteps(N, U) : STEPS;
   const LAST = STEPS_.length - 1;
@@ -209,7 +195,7 @@ export async function render(root, params) {
           <div class="grow"><b>${tr("سورة")} ${esc(surahName(S.s))}</b> <span class="muted small">${S.a1 === S.a2 ? `${tr("الآية")} ${S.a1}` : `${S.a1}–${S.a2}`}${TRI ? ` · ${tr("صفحة")} ${num(pages[0])}${pages[1] !== pages[0] ? '–' + num(pages[1]) : ''}` : ''} · ${RIWAYA[S.riwaya]}</span></div>
           <span class="tiny muted" aria-live="off">${num(S.step + 1)}/${num(STEPS_.length)}</span>
         </div>
-        <button class="chip amount-chip" data-amount aria-haspopup="dialog">${icon('target')} ${tr("المقدار")}: ${whole ? tr("السورة كاملة") : `${pageRun ? tr("صفحة") : versesWord(n)}`} <span class="teal">${tr("غيّره")}</span></button>
+        <button class="chip amount-chip" data-amount aria-haspopup="dialog">${icon('target')} ${tr("المقدار")}: ${whole ? tr("السورة كاملة") : pageRun ? tr("صفحة") : rest ? tr("بقية السورة") : versesWord(n)} <span class="teal">${tr("غيّره")}</span></button>
         <button class="chip amount-chip" data-dl>${dlLabel()}</button>
         <div class="steps" role="tablist" aria-label="${tr("خطوات الجلسة")}">${STEPS_.map((x, i) => `<i role="tab" tabindex="-1" aria-selected="${i === S.step}" aria-label="${x.t}" class="${i === S.step ? 'cur' : stepDone(i) ? 'done' : ''}" data-goto="${i}" style="cursor:pointer;height:6px"></i>`).join('')}</div>
       </div>
@@ -544,6 +530,7 @@ export async function render(root, params) {
     ended = true; clearTimeout(saveT); clearInterval(timer);
     const p = state.passages.get(S.passageId);
     const now = new Date().toISOString();
+    const cov = coverage(S.riwaya).get(S.s), added = range.filter((a) => !(cov?.[a - 1] >= 2)).length; // verses new to the memorised total
     await put('passages', { ...p, state: 'memorized', memorizedAt: now, srs: newSrs(today()) });
     const noteAt = { riwaya: S.riwaya, s: S.s, a1: S.a1, a2: S.a2, createdAt: now, updatedAt: now };
     if (S.meaning.explain.trim() || S.meaning.topic.trim()) await put('notes', { id: uid(), ...noteAt, cat: 'meaning', text: `${S.meaning.topic.trim() ? `${tr("الموضوع")}: ` + S.meaning.topic.trim() + '\n' : ''}${S.meaning.explain.trim()}` });
@@ -551,7 +538,7 @@ export async function render(root, params) {
     if (qa.length) await put('notes', { id: uid(), ...noteAt, cat: 'meaning', text: qa.join('\n\n') });
     if (S.test.forgotten.length || S.test.mistakes) await put('notes', { id: uid(), ...noteAt, cat: 'recitation', text: `${tr("تسميع يوم الحفظ")}: ${S.test.mistakes} ${tr("أخطاء")}${tr("، ")}${S.test.hesitations} ${tr("تردد")}${S.test.forgotten.length ? `، ${tr("آيات منسية")}: ` + S.test.forgotten.join(tr("، ")) : ''}.` });
     await put('sessions', { id: S.id, method: S.method, passageId: S.passageId, riwaya: S.riwaya, s: S.s, a1: S.a1, a2: S.a2, startedAt: S.startedAt, completedAt: now, sec: S.sec, grade: S.test.grade, mistakes: S.test.mistakes, hesitations: S.test.hesitations, teacher: S.listen.teacher, prevGrade: S.prev.grade });
-    await logDay({ newAyat: n, sessions: 1 });
+    await logDay({ newAyat: added, sessions: 1 });
     await delKV('activeSession');
     player.stop();
     root.innerHTML = `<section class="card center" style="padding:36px 20px;margin-top:6vh">
@@ -564,7 +551,7 @@ export async function render(root, params) {
 
   // ----- amount of this passage only; the plan's daily amount stays as it is -----
   async function amountSheet() {
-    const own = { a1: S.a1, a2: S.a2 }, len = verses.length;
+    const own = state.passages.get(S.passageId), len = verses.length;
     const opts = [];
     for (const id of ['a3', 'a5', 'q', 'h', 'pg']) {
       const am = AMOUNTS.find((x) => x.id === id);
@@ -572,15 +559,18 @@ export async function render(root, params) {
     }
     const all = await rangeFrom(S.riwaya, S.s, S.a1, { kind: 'surah' }, own);
     const full = all.a1 === 1 && all.a2 === len;
-    opts.push({ label: full ? tr("السورة كاملة") : all.a2 === len ? tr("بقية السورة") : tr("كل الآيات حتى محفوظك التالي"), ...all });
+    if (!full) opts.push({ label: all.a2 === len ? tr("بقية السورة") : tr("كل الآيات حتى محفوظك التالي"), ...all });
+    // always on offer, even when some of its verses are already memorised
+    opts.push({ label: tr("السورة كاملة"), note: full ? '' : tr("من أولها، مع ما حفظته منها"), ...await rangeFrom(S.riwaya, S.s, 1, { kind: 'whole' }) });
+    const isWhole = (o) => o.a1 === 1 && o.a2 === len;
     // a short surah fits in several amounts: keep one line for each distinct range, named by the largest
-    const list = opts.filter((o, i) => !opts.some((x, j) => j > i && x.a1 === o.a1 && x.a2 === o.a2)).sort((x, y) => x.lines - y.lines);
-    const last = (await rangeFrom(S.riwaya, S.s, S.a1, { kind: 'to', n: len }, own)).a2;
+    const list = opts.filter((o, i) => !opts.some((x, j) => j > i && x.a1 === o.a1 && x.a2 === o.a2)).sort((x, y) => isWhole(y) - isWhole(x) || x.lines - y.lines); // the full surah first, where it is seen at once
+    const last = len;
     const info = (o) => { const p1 = verses[o.a1 - 1].p, p2 = verses[o.a2 - 1].pe ?? verses[o.a2 - 1].p; return `${o.a1 === o.a2 ? `${tr("الآية")} ${num(o.a1)}` : `${tr("الآيات")} <bdi dir="ltr">${num(o.a1)}–${num(o.a2)}</bdi>`} · ${versesWord(o.a2 - o.a1 + 1)}${p2 > p1 ? ` · ${p2 - p1 === 1 ? tr("على صفحتين") : `${tr("على")} ${num(p2 - p1 + 1)} ${p2 - p1 + 1 <= 10 ? tr("صفحات") : tr("صفحة")}`}` : ''} · ${tr("نحو")} ${minutes(estimateSession(o, []).newMin)}`; };
     player.pause();
     sheet(`<h2 class="sheet-title">${tr("كم تحفظ من سورة")} ${esc(surahName(S.s))}؟</h2>
       <p class="small muted">${tr("لهذا المقطع فقط، ويبقى مقدارك اليومي كما هو في الإعدادات")}.</p>
-      <div class="stack mt" role="group" aria-label="${tr("المقدار")}">${list.map((o, i) => { const on = o.a1 === S.a1 && o.a2 === S.a2; return `<button class="choice" data-opt="${i}" aria-pressed="${on}" ${on ? 'autofocus' : ''}><span class="dot"></span><span><b>${o.label}</b><small>${info(o)}</small></span></button>`; }).join('')}</div>
+      <div class="stack mt" role="group" aria-label="${tr("المقدار")}">${list.map((o, i) => { const on = o.a1 === S.a1 && o.a2 === S.a2; return `<button class="choice" data-opt="${i}" aria-pressed="${on}" ${on ? 'autofocus' : ''}><span class="dot"></span><span><b>${o.label}</b><small>${info(o)}${o.note ? `<br>${o.note}` : ''}</small></span></button>`; }).join('')}</div>
       ${last > S.a1 ? `<div class="row gap-s mt" style="align-items:flex-end"><label class="field grow"><span class="small">${tr("أو من الآية")} ${num(S.a1)} ${tr("إلى الآية")}</span><input type="number" inputmode="numeric" min="${S.a1}" max="${last}" value="${S.a2}" data-to></label><button class="btn teal" data-setto>${tr("اعتمد")}</button></div>` : ''}`, {
       label: tr("مقدار الحفظ"),
       onMount: (el, close) => el.addEventListener('click', async (e) => {
@@ -598,21 +588,11 @@ export async function render(root, params) {
     });
   }
   async function resize(r) {
-    const within = r.a1 >= S.a1 && r.a2 <= S.a2; // what was heard and recited also covered a smaller part
-    const t = S.tri, counted = TRI ? t.listen || t.read || t.attempts.length || Object.values(t.pr).some((x) => x.n) : S.listen.listened || S.test.grade !== null || S.memo.linked;
-    if (!within && counted && !(await confirmSheet(tr("تغيير المقدار؟"), `${tr("أضفت آيات لم تشملها المرات السابقة، فيبدأ عدّ الاستماع والقراءة والتسميع من جديد لهذا المقطع")}.`, tr("غيّر المقدار")))) return;
+    if (restarts(S, r) && !(await confirmRestart())) return;
     const p = state.passages.get(S.passageId);
     if (ended || p?.state !== 'learning') return;
     ended = true; clearTimeout(saveT); clearInterval(timer); player.stop();
-    const np = { ...p, a1: r.a1, a2: r.a2, lines: r.lines };
-    const X = freshSession(np, null, S.method);
-    Object.assign(X, { startedAt: S.startedAt, sec: S.sec, prev: S.prev, meaning: { ...S.meaning, understood: within && S.meaning.understood, vocabDone: within && S.meaning.vocabDone }, quiz: S.quiz, reflect: S.reflect });
-    X.listen = within ? S.listen : { ...X.listen, rate: S.listen.rate, repeatEach: S.listen.repeatEach, repeatAll: S.listen.repeatAll, teacher: false };
-    X.memo.v = Object.fromEntries(Object.entries(S.memo.v).filter(([a]) => a >= r.a1 && a <= r.a2));
-    if (within) { X.tri = { ...S.tri, peek: [], checking: false }; X.step = S.step; X.visited = S.visited; } else X.step = Math.min(S.step, 1);
-    if (!TRI && X.step > 3) X.step = 3; // the blind recitation is repeated for the new range
-    await put('passages', np);
-    await setKV('activeSession', X);
+    const np = await resizeSession(S, p, r);
     toast(`${tr("صار المقطع")}: ${rangeLabel(np)}`);
     go('#/session');
   }

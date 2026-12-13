@@ -281,7 +281,7 @@ export default {
   "اليوم يوم تثبيت؛ الحفظ الجديد يعود غداً": ["Today is for review. New memorization resumes tomorrow","Journée de révision. La mémorisation reprend demain"],
   "وُزّعت": ["Rescheduled","Répartition de"],
   "مراجعة على الأيام القادمة": ["reviews over the coming days","révisions sur les prochains jours"],
-  "صار المقدار اليومي": ["became the daily amount","est devenu le montant quotidien"],
+  "صار المقدار اليومي": ["Daily amount is now","La quantité quotidienne est maintenant"],
   "متشابهات": ["Similar verses","Versets similaires"],
   "معنى": ["Meaning","Sens"],
   "كلمة صعبة": ["Vocabulary","Vocabulaire"],
@@ -736,7 +736,7 @@ export default {
   "تغيير المقدار؟": ["Change the amount?","Modifier le montant ?"],
   "أضفت آيات لم تشملها المرات السابقة، فيبدأ عدّ الاستماع والقراءة والتسميع من جديد لهذا المقطع": ["You added verses. Listening, reading and recitation counts will restart for this passage","Vous avez ajouté des versets. Les compteurs d’écoute, de lecture et de récitation repartent à zéro pour ce passage"],
   "غيّر المقدار": ["Change the amount","Modifier le montant"],
-  "صار المقطع": ["became the passage","est devenu le passage"],
+  "صار المقطع": ["Passage is now","Le passage est maintenant"],
   "أُلغيت الجلسة": ["The session was cancelled","La séance a été annulée"],
   "أتممت القراءة": ["You have finished reading","Vous avez fini de lire"],
   "أتممت الاستماع": ["I finished listening","J'ai fini d'écouter"],
@@ -1145,5 +1145,12 @@ export default {
   "تعذّرت المزامنة مؤقتاً؛ سنعيد المحاولة لاحقاً": ["Temporarily unable to synchronize; We will try again later","Temporairement impossible de synchroniser ; Nous réessayerons plus tard"],
   "كلمة مخفية، اضغط لإظهارها": ["hidden words, click to reveal them","mots cachés, cliquez pour les révéler"],
   "بترقيم حفص": ["with Hafs numbering","avec numérotation Hafs"],
-  "التفسير الميسر — مجمع الملك فهد": ["Al-Tafsir Al-Mayassar - King Fahd Complex","Al-Tafsir Al-Mayassar - Complexe du Roi Fahd"]
+  "التفسير الميسر — مجمع الملك فهد": ["Al-Tafsir Al-Mayassar - King Fahd Complex","Al-Tafsir Al-Mayassar - Complexe du Roi Fahd"],
+  "من أولها، مع ما حفظته منها": ["From the first verse, including what you already know","Depuis le premier verset, y compris ce que vous connaissez déjà"],
+  "المقطع الحالي": ["Current passage","Passage actuel"],
+  "المقطع الحالي يوافق هذا المقدار": ["Your current passage already fits this amount","Votre passage actuel correspond déjà à cette quantité"],
+  "يبقى مقطعك الحالي كما هو، ويبدأ المقدار الجديد من المقطع التالي": ["Your current passage stays as it is. The new amount starts with the next one","Votre passage actuel reste inchangé. La nouvelle quantité commence au suivant"],
+  "الانتقال إلى الموضع الجديد؟": ["Move to the new starting point?","Passer au nouveau point de départ ?"],
+  "إن انتقلت الآن يُحذف تقدم هذه الجلسة، ومحفوظك السابق لا يتأثر. وإن تراجعت تكملها أولاً ثم تبدأ من الموضع الجديد": ["If you move now, this session's progress is deleted; what you memorized before is not affected. If you go back, you finish it first and then start from the new place","Si vous changez maintenant, la progression de cette séance est supprimée ; ce que vous avez déjà mémorisé n’est pas touché. Sinon, vous la terminez d’abord, puis vous commencez au nouvel endroit"],
+  "انتقل الآن": ["Move now","Changer maintenant"]
 };

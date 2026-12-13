@@ -13,6 +13,7 @@ export const AMOUNTS = [
   { id: 'tq', kind: 'lines', n: 11, label: tr("ثلاثة أرباع صفحة") },
   { id: 'p', kind: 'lines', n: 15, label: tr("قدر صفحة (١٥ سطراً)") },
   { id: 'pg', kind: 'page', n: 15, label: tr("صفحة المصحف") },
+  { id: 'su', kind: 'surah', n: 0, label: tr("السورة كاملة") }, // the whole surah, or what is left of it
 ];
 /** how a new passage is memorised */
 export const METHODS = [
@@ -90,6 +91,7 @@ export function amountLabel(a) {
   const known = AMOUNTS.find((x) => x.id === a.id);
   if (known) return known.label;
   if (a.kind === 'page') return tr("صفحة المصحف");
+  if (a.kind === 'surah') return tr("السورة كاملة");
   if (a.kind === 'ayat') return a.n === 1 ? tr("آية واحدة") : a.n === 2 ? tr("آيتان") : `${a.n} ${a.n <= 10 ? tr("آيات") : tr("آية")}`;
   return a.n === 1 ? tr("سطر واحد") : `${a.n} ${a.n <= 10 ? tr("أسطر") : tr("سطراً")}`;
 }
@@ -124,7 +126,8 @@ export function coverage(riwaya = settings().riwaya) {
     let arr = map.get(p.s);
     if (!arr) { arr = new Uint8Array(count(riwaya, p.s)); map.set(p.s, arr); }
     const code = SK[passageStatus(p)];
-    for (let a = p.a1; a <= p.a2 && a <= arr.length; a++) arr[a - 1] = code;
+    // learning a whole surah again does not turn its memorised verses into "not memorised"
+    for (let a = p.a1; a <= p.a2 && a <= arr.length; a++) if (code > 1 || !arr[a - 1]) arr[a - 1] = code;
   }
   covCache = { key, map };
   return map;
@@ -142,11 +145,17 @@ function sequenceFrom(st) {
   return { list: [...list.slice(i), ...list.slice(0, i)], start };
 }
 
+/** is verse (s,a) outside every passage? own: a passage to leave out (the one being resized or moved) */
+function freeTest(riwaya, own) {
+  const spans = new Map();
+  for (const p of passagesOf(riwaya)) if (p.id !== own?.id) { const l = spans.get(p.s); if (l) l.push(p); else spans.set(p.s, [p]); }
+  return (s, a) => !spans.get(s)?.some((p) => a >= p.a1 && a <= p.a2);
+}
+
 /** first not-yet-covered verse following the plan's order */
-export function nextPosition(st = settings()) {
+export function nextPosition(st = settings(), own) {
   const { list, start } = sequenceFrom(st);
-  const cov = coverage(st.riwaya);
-  const free = (s, a) => !(cov.get(s)?.[a - 1]);
+  const free = freeTest(st.riwaya, own);
   for (const s of list) {
     const n = count(st.riwaya, s);
     const from = s === start.s ? Math.min(start.a, n) : 1;
@@ -158,19 +167,21 @@ export function nextPosition(st = settings()) {
   return null;
 }
 
-/** contiguous uncovered range starting at (s,a) sized by the amount. own: the passage being resized; its verses count as free */
+/** contiguous uncovered range starting at (s,a) sized by the amount. own: the passage being resized; its verses count as free.
+ *  kind 'surah' stops at verses already memorised; 'whole' is verse 1 to the last, and 'to' goes up to a chosen verse, whatever was memorised before */
 export async function rangeFrom(riwaya, s, a, amount, own) {
   const verses = await loadSurah(riwaya, s);
-  const cov = coverage(riwaya).get(s);
   const n = verses.length;
+  if (amount.kind === 'whole') return { s, a1: 1, a2: n, lines: linesOf(verses, 1, n) };
+  if (amount.kind === 'to') { const end = Math.max(a, Math.min(n, amount.n)); return { s, a1: a, a2: end, lines: linesOf(verses, a, end) }; }
+  const isFree = freeTest(riwaya, own), free = (x) => x <= n && isFree(s, x);
+  // a whole surah being cut down starts again from its first verse that is not memorised
+  if (own && !free(a)) { let x = a; while (x < n && !free(x)) x++; if (free(x)) a = x; }
   let a2 = a;
-  const free = (x) => x <= n && (!(cov?.[x - 1]) || (!!own && x >= own.a1 && x <= own.a2));
-  if (amount.kind === 'surah' || amount.kind === 'to') {
-    // the whole surah (with the verses before this one, if none of them is memorised yet), or up to a chosen verse
-    const end = amount.kind === 'to' ? amount.n : n;
-    if (amount.kind === 'surah') while (a > 1 && free(a - 1)) a--;
-    a2 = a;
-    while (a2 < end && free(a2 + 1)) a2++;
+  if (amount.kind === 'surah') {
+    // with the verses before this one, if none of them is memorised yet
+    while (a > 1 && free(a - 1)) a--;
+    while (free(a2 + 1)) a2++;
     return { s, a1: a, a2, lines: linesOf(verses, a, a2) };
   }
   if (amount.kind === 'ayat') {
@@ -351,7 +362,8 @@ export function estimateCompletion(st = settings()) {
   let perDay;
   if (observed) perDay = observed;
   else if (st.amount.kind === 'ayat') perDay = (st.amount.n * perWeekDays) / 7;
-  else perDay = ((st.amount.n * perWeekDays) / 7) * (s.remaining / Math.max(1, s.remLines));
+  // "a whole surah" has no fixed size: go by the time available each day
+  else perDay = (((st.amount.kind === 'surah' ? (st.minutes * 0.5) / levelOf(st.level).mpl : st.amount.n) * perWeekDays) / 7) * (s.remaining / Math.max(1, s.remLines));
   if (st.paused || perDay <= 0) return { days: null, observed: !!observed };
   return { days: Math.ceil(s.remaining / perDay), observed: !!observed, perDay };
 }
@@ -385,7 +397,7 @@ export function advice() {
   if (recentSessions.length >= 3 && weakCount >= 3 && st.amount.id !== 'a1') {
     out.push({ id: 'struggle-' + recentSessions[recentSessions.length - 1].id, tone: 'calm', title: tr("خفّف لتثبت"), text: `${tr("الجلسات الأخيرة كانت صعبة على الحفظ. مقدار أصغر مع إتقان أفضل من مقدار أكبر يتفلّت")}.`, actions: [{ id: 'reduce', label: tr("خفّض المقدار") }] });
   }
-  if (recentSessions.length >= 5 && recentSessions.every((s) => s.grade === 3 && s.sec <= st.minutes * 60 * 0.75) && firstGrades.length >= 3 && firstGrades.every((g) => g === 3) && st.amount.id !== 'p' && overdue.length === 0) {
+  if (recentSessions.length >= 5 && recentSessions.every((s) => s.grade === 3 && s.sec <= st.minutes * 60 * 0.75) && firstGrades.length >= 3 && firstGrades.every((g) => g === 3) && !['p', 'pg', 'su'].includes(st.amount.id) && overdue.length === 0) {
     out.push({ id: 'increase-' + recentSessions[recentSessions.length - 1].id, tone: 'gold', title: tr("حفظك ثابت ومريح"), text: `${tr("أتممت الجلسات الأخيرة بإتقان وفي وقت أقل من المتاح. يمكنك زيادة المقدار قليلاً إن شئت")}.`, actions: [{ id: 'increase', label: tr("زد المقدار درجة") }] });
   }
   const forgot = mem.filter((p) => p.srs.lapses >= 3);
@@ -398,13 +410,15 @@ export function advice() {
 
 export function stepAmount(dir) {
   const st = settings();
-  const i = AMOUNTS.findIndex((a) => a.id === st.amount.id);
+  const sizes = AMOUNTS.filter((a) => a.kind !== 'surah'); // a whole surah is chosen by hand, never as "one step more"
+  if (st.amount.kind === 'surah') { const a = dir < 0 ? sizes[sizes.length - 1] : st.amount; return { id: a.id, kind: a.kind, n: a.n }; }
+  const i = sizes.findIndex((a) => a.id === st.amount.id);
   let idx = i;
   if (i < 0) { // custom: nearest preset by size
     const size = st.amount.kind === 'ayat' ? st.amount.n * 1.3 : st.amount.n;
-    idx = AMOUNTS.findIndex((a) => (a.kind === 'ayat' ? a.n * 1.3 : a.n) >= size); if (idx < 0) idx = AMOUNTS.length - 1;
+    idx = sizes.findIndex((a) => (a.kind === 'ayat' ? a.n * 1.3 : a.n) >= size); if (idx < 0) idx = sizes.length - 1;
   }
-  const next = AMOUNTS[Math.max(0, Math.min(AMOUNTS.length - 1, idx + dir))];
+  const next = sizes[Math.max(0, Math.min(sizes.length - 1, idx + dir))];
   return { id: next.id, kind: next.kind, n: next.n };
 }
 
