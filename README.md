@@ -23,6 +23,12 @@ Pick one in **الإعدادات ← طريقة الحفظ** (or during setup). 
 
 Inside a session, **المقدار … غيّره** sets how much of this surah to memorise now: a few ayat, part of a page, a mushaf page, the whole surah, or up to a chosen ayah. It changes this passage only. A larger range restarts its counts, because the earlier repetitions did not cover the added ayat; a smaller one keeps them.
 
+## Downloads
+
+- **نزّل MP3** (surah page, an ayah's sheet, or the arrow beside a surah in the list) saves any range of a surah as one file, named `سورة النبأ - من 5 إلى 12.mp3`. Inside a session, **نزّل المقطع MP3** saves the current passage in one tap.
+- Files are cut from the continuous recordings on whole MP3 frames, without re-encoding, and carry the surah and reciter as their title.
+- A copy stays in the app under **المصحف ← تنزيلاتي**, with its own player: in order, repeat all, repeat one, speed. It moves from one part to the next while the page is in the background and uses the lock-screen controls where the browser supports them.
+
 ## Illustrated memory maps
 
 Open **خريطة المعاني** from the daily assignment, either session method, a review or the Mushaf reader. In the reader, select a page in the current surah or tap a verse and choose **خريطة معنى الآية**. A session always uses its assigned range, even if it starts mid-page.
@@ -68,7 +74,7 @@ Any static server works too (the app is plain HTML/CSS/ES modules). A service wo
 | App shell, fonts, icons | ✓ after first visit |
 | Surahs / tafsir you already opened | ✓ (cached on first open) |
 | The whole mushaf (both riwayat) + tafsir, about 7 MB | ✓ after **الإعدادات ← البيانات ← «نزّل الكل»** |
-| Recitation audio | only passages you saved with «احفظ الصوت للاستماع دون اتصال» in the listening step |
+| Recitation audio | every part you downloaded (**المصحف ← تنزيلاتي**) |
 | Your progress, notes, settings | ✓ always (IndexedDB) |
 
 ## Your data
@@ -129,7 +135,11 @@ js/themes.js            Arabic topic cues indexed by surah and last Hafs ayah
 js/miniatures.js        reusable symbolic SVG illustrations
 js/srs.js               spaced-repetition scheduling
 js/plan.js              settings, daily assignment, coverage, stats, advice
-js/audio.js             reciters, player, offline audio cache
+js/audio.js             reciters, player, downloaded parts
+js/mp3.js               cuts on whole MP3 frames, ID3 title
+js/library.js           player of the downloads
+js/media.js             lock-screen controls, one sound at a time
+js/download-sheet.js    choose a range and download it
 js/sync.js              optional device sync (Firestore REST), merge rules
 js/sync-config.js       Firebase apiKey + projectId (empty = sync hidden)
 firestore.rules         security rules to publish in the Firebase console

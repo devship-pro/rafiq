@@ -5,7 +5,8 @@ import { state, setKV, delKV, put, del, uid, onChange } from '../db.js';
 import { surahName, loadSurah, count, words, RIWAYA, surahOrder } from '../quran.js';
 import { settings, todayAssignment, createLearningPassage, rangeFrom, estimateSession, AMOUNTS, passagesOf, MANDATORY, logDay, rangeLabel, learningPassage, PRAYERS, prayerProgress } from '../plan.js';
 import { schedule, newSrs, today, diffDays, GRADES } from '../srs.js';
-import { RECITERS, reciterOf, player, downloadPassage, isPassageCached } from '../audio.js';
+import { RECITERS, reciterOf, player, isPassageCached } from '../audio.js';
+import { downloadNow, downloadError } from '../download-sheet.js';
 import { verseHTML, tafsirGroups, tafsirHTML, TAFSIR_SRC, mark } from '../verses.js';
 import { icon, esc, toast, sheet, confirmSheet, num, minutes, daysWord, timesWord, versesWord } from '../ui.js';
 import { go, setTracking } from '../main.js';
@@ -125,6 +126,8 @@ export async function render(root, params) {
   S.step = Math.min(S.step, LAST);
   const LISTEN_STEP = TRI ? 1 : 2;
   const pages = [verses[S.a1 - 1].p, verses[S.a2 - 1].pe ?? verses[S.a2 - 1].p];
+  let dlAt = null; // progress of the running download, 0..1
+  const dlLabel = () => (dlAt === null ? `${icon('download')} نزّل المقطع MP3` : `${icon('download')} ${num(dlAt * 100)}٪`);
   let audioCached = await isPassageCached(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2);
   // mod marks the user's last action; the study timer saves without it, so an idle open page never outranks another device
   const save = (now, idle) => { clearTimeout(saveT); if (ended) return; if (!idle) S.mod = Date.now(); if (now) return setKV('activeSession', S); saveT = setTimeout(() => setKV('activeSession', S), 350); };
@@ -206,6 +209,7 @@ export async function render(root, params) {
           <span class="tiny muted" aria-live="off">${num(S.step + 1)}/${num(STEPS_.length)}</span>
         </div>
         <button class="chip amount-chip" data-amount aria-haspopup="dialog">${icon('target')} المقدار: ${whole ? 'السورة كاملة' : `${pageRun ? 'صفحة' : versesWord(n)}`} <span class="teal">غيّره</span></button>
+        <button class="chip amount-chip" data-dl>${dlLabel()}</button>
         <div class="steps" role="tablist" aria-label="خطوات الجلسة">${STEPS_.map((x, i) => `<i role="tab" tabindex="-1" aria-selected="${i === S.step}" aria-label="${x.t}" class="${i === S.step ? 'cur' : stepDone(i) ? 'done' : ''}" data-goto="${i}" style="cursor:pointer;height:6px"></i>`).join('')}</div>
       </div>
       <section class="card step-card" aria-labelledby="step-h">
@@ -270,7 +274,7 @@ export async function render(root, params) {
         </div>
         <p class="tiny muted mt-s" data-pstate aria-live="polite"></p>
         <div class="stack mt">${range.map((a) => `<div class="verse-card row gap" data-pv="${a}"><button class="icon-btn" data-playone="${a}" aria-label="تشغيل الآية ${a}">${icon('play')}</button><p class="q sm grow">${verseHTML(verses[a - 1].t, a)}</p></div>`).join('')}</div>
-        <div class="row wrap gap-s mt"><button class="btn sm ghost" data-dl ${audioCached ? 'disabled' : ''}>${icon('download')} ${audioCached ? 'الصوت محفوظ للاستماع دون اتصال' : 'احفظ الصوت للاستماع دون اتصال'}</button></div>
+        <div class="row wrap gap-s mt"><button class="btn sm ghost" data-dl>${dlLabel()}</button>${audioCached ? `<span class="tiny muted row gap-s">${icon('check')} يعمل دون اتصال</span>` : ''}</div>
         <div class="mt">${check('listen.listened', S.listen.listened, 'استمعت للمقطع كاملاً', 'يُعلَّم تلقائياً عند انتهاء التشغيل، أو علّمه إن استمعت من مصدر آخر')}
           ${check('listen.readAlong', S.listen.readAlong, 'قرأت مع القارئ وصححت قراءتي')}
           ${check('listen.teacher', S.listen.teacher, 'عرضت تلاوتي على معلم متقن', st.mandatory.teacher ? 'مطلوب في إعداداتك' : 'اختياري، ويُسجّل في سجلّك')}</div>
@@ -405,7 +409,7 @@ export async function render(root, params) {
         <div class="row wrap gap-s mt">
           <button class="btn sm ghost" data-triplus="listen">${icon('plus')} استمعت مرة من مصدر آخر</button>
           ${S.tri.listen ? `<button class="btn sm ghost" data-triminus="listen">${icon('minus')} أنقص واحدة</button>` : ''}
-          <button class="btn sm ghost" data-dl ${audioCached ? 'disabled' : ''}>${icon('download')} ${audioCached ? 'الصوت محفوظ للاستماع دون اتصال' : 'احفظ الصوت للاستماع دون اتصال'}</button>
+          <button class="btn sm ghost" data-dl>${dlLabel()}</button>${audioCached ? `<span class="tiny muted row gap-s">${icon('check')} يعمل دون اتصال</span>` : ''}
         </div>
         <div class="mt">${check('listen.teacher', S.listen.teacher, 'عرضت تلاوتي على معلم متقن', st.mandatory.teacher ? 'مطلوب في إعداداتك' : 'اختياري، ويُسجّل في سجلّك')}</div>
         <div class="notice mt">${icon('info')}<span class="small">الاستماع يعين على ضبط التلاوة، لكنه لا يضمن صحة النطق والتجويد. يُستحسن عرض تلاوتك على معلم متقن.</span></div>`;
@@ -709,10 +713,13 @@ export async function render(root, params) {
     if (ds.rep) { const [k, d] = ds.rep.split(':'); const key = k === 'each' ? 'repeatEach' : 'repeatAll'; S.listen[key] = Math.max(1, Math.min(20, S.listen[key] + +d)); save(); return repaint(); }
     if (ds.rate) { S.listen.rate = +ds.rate; player.setRate(+ds.rate); save(); root.querySelectorAll('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.rate === ds.rate)); return; }
     if (ds.dl !== undefined) {
-      b.disabled = true;
-      try { await downloadPassage(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2, (f) => { b.textContent = `جارٍ الحفظ… ${Math.round(f * 100)}٪`; }); audioCached = true; toast('حُفظ الصوت على جهازك'); }
-      catch { toast('تعذّر تنزيل الصوت؛ تحقق من الاتصال'); }
-      return repaint();
+      if (dlAt !== null) return;
+      const show = (f) => { dlAt = f; if (!ended) root.querySelectorAll('[data-dl]').forEach((x) => { x.innerHTML = dlLabel(); }); };
+      show(0);
+      try { await downloadNow(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2, show); audioCached = await isPassageCached(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2); }
+      catch (err) { downloadError(err); }
+      show(null);
+      return;
     }
     // step 4 memorisation
     if (!TRI && b.classList.contains('qw') && b.classList.contains('hid')) { const [a, i] = b.dataset.w.split(':').map(Number); if (S.step === 3) { peek.add(i); b.classList.remove('hid'); } else if (S.step === 5) { S.test.clozeRevealed.push(`${a}:${i}`); save(); repaint(); } return; }

@@ -1,6 +1,8 @@
 // Recitation audio. Passages and whole surahs play from one continuous full-surah recording, located by verse
 // timings (data/audio), so nothing is cut between verses. The older verse-by-verse files from everyayah.com are the fallback.
-import { loadSurah, loadTimings } from './quran.js';
+import { loadSurah, loadTimings, surahName, RIWAYA } from './quran.js';
+import { trimFrames, id3 } from './mp3.js';
+import { takeSound, soundState, dropSound } from './media.js';
 
 // id: verse files on everyayah.com (`only`: no verse files) · full: timings file of the continuous recording
 export const RECITERS = {
@@ -60,37 +62,112 @@ async function fullOf(rec, s) {
 const rangeStart = (f, a) => (a === 1 ? 0 : Math.max(0, f.v[a - 1][0] - PAD));
 const rangeEnd = (f, a) => (a === f.v.length ? f.v[a - 1][1] + 1 : Math.min(f.v[a - 1][1] + PAD, f.v[a][0]));
 
-const sliceKey = (rec, s, a1, a2) => `https://audio.rafiq.invalid/${rec.full}/${s}/${a1}-${a2}`;
+const KEY_HEAD = 'https://audio.rafiq.invalid/';
+const sliceKey = (rec, s, a1, a2) => `${KEY_HEAD}${rec.full}/${s}/${a1}-${a2}`;
+const readKey = (key) => {
+  const m = key.startsWith(KEY_HEAD) && key.slice(KEY_HEAD.length).match(/^([^/]+)\/(\d+)\/(\d+)-(\d+)$/);
+  if (!m) return null;
+  for (const riwaya of ['hafs', 'warsh']) { const rec = RECITERS[riwaya].find((r) => r.full === m[1]); if (rec) return { key, riwaya, rec, s: +m[2], a1: +m[3], a2: +m[4] }; }
+  return null;
+};
 /** a saved part of the recording that contains the range */
 async function savedSlice(rec, s, a1, a2) {
   try {
-    const c = await caches.open(AUDIO_CACHE), head = sliceKey(rec, s, '', '').slice(0, -1);
-    for (const k of await c.keys()) {
-      if (!k.url.startsWith(head)) continue;
-      const [x, y] = k.url.slice(head.length).split('-').map(Number);
-      if (x <= a1 && y >= a2) return { a1: x, blob: await (await c.match(k)).blob() };
-    }
+    const c = await caches.open(AUDIO_CACHE);
+    const fits = (await c.keys()).map((k) => readKey(k.url)).filter((x) => x && x.rec === rec && x.s === s && x.a1 <= a1 && x.a2 >= a2);
+    const best = fits.sort((x, y) => x.a2 - x.a1 - (y.a2 - y.a1))[0];
+    if (best) return { a1: best.a1, a2: best.a2, blob: await (await c.match(best.key)).blob() };
   } catch { /* no cache api */ }
   return null;
 }
-/** only the bytes of the range (the recordings have a constant bitrate) */
+const bytesOf = (f, a1, a2) => [Math.floor(f.first + rangeStart(f, a1) * f.bps), Math.ceil(f.first + rangeEnd(f, a2) * f.bps)];
+/** only the bytes of the range (the recordings have a constant bitrate), in pieces so a weak connection repeats little */
 async function fetchSlice(f, a1, a2, onProgress) {
-  const from = Math.floor(f.first + rangeStart(f, a1) * f.bps), to = Math.ceil(f.first + rangeEnd(f, a2) * f.bps);
-  const r = await fetch(f.url, { headers: { Range: `bytes=${from}-${to}` } });
-  if (r.status !== 206) { r.body?.cancel(); throw new Error('net'); }
-  if (!onProgress || !r.body) return r.blob();
+  const [from, to] = bytesOf(f, a1, a2), PIECE = 4 << 20, parts = [];
+  let got = 0;
+  for (let at = from; at <= to;) {
+    const end = Math.min(to, at + PIECE - 1);
+    let blob;
+    for (let tries = 0; ; tries++) {
+      try { blob = await fetchPiece(f.url, at, end, (n) => onProgress?.(Math.min(1, (got + n) / (to - from + 1)))); break; }
+      catch (e) { if (!onProgress || tries >= 3 || e.message === 'range') throw e; await new Promise((r) => setTimeout(r, 1000 * 2 ** tries)); }
+    }
+    parts.push(blob); got += blob.size; at += blob.size;
+    if (blob.size < PIECE) break; // the last piece, or the end of the recording
+  }
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+async function fetchPiece(u, from, to, onBytes) {
+  const r = await fetch(u, { headers: { Range: `bytes=${from}-${to}` } });
+  if (r.status !== 206) { r.body?.cancel(); throw new Error(r.status === 200 ? 'range' : 'net'); }
+  if (!r.body) return r.blob();
   const parts = [], rd = r.body.getReader(); let got = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(1, got / (to - from + 1))); }
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes(got); }
+  const size = +r.headers.get('content-length');
+  if (size && got !== size) throw new Error('net');
   return new Blob(parts, { type: 'audio/mpeg' });
 }
 
-export async function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
-  const rec = reciterOf(riwaya, reciterId);
-  const f = await fullOf(rec, s);
-  const blob = await fetchSlice(f, a1, a2, onProgress || (() => {}));
-  const c = await caches.open(AUDIO_CACHE);
-  await c.put(sliceKey(rec, s, a1, a2), new Response(blob, { headers: { 'content-type': 'audio/mpeg' } }));
+// ---------- downloads ----------
+/** length and size of a range before downloading it */
+export async function rangeInfo(riwaya, reciterId, s, a1, a2) {
+  const f = await fullOf(reciterOf(riwaya, reciterId), s), [x, y] = bytesOf(f, a1, a2);
+  return { sec: rangeEnd(f, a2) - rangeStart(f, a1), bytes: y - x };
 }
+const running = new Map();
+/** saves the range on the device (from a larger saved part when there is one); returns its MP3 file.
+ *  stored is false when the browser had no room to keep it inside the app */
+export function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
+  const rec = reciterOf(riwaya, reciterId), key = sliceKey(rec, s, a1, a2);
+  let job = running.get(key);
+  if (!job) {
+    job = { subs: new Set() };
+    job.done = (async () => {
+      const f = await fullOf(rec, s), [from, to] = bytesOf(f, a1, a2);
+      const saved = await savedSlice(rec, s, a1, a2);
+      const it = { key, riwaya, rec, s, a1, a2 };
+      if (saved && saved.a1 === a1 && saved.a2 === a2) return { file: await toFile(it, saved.blob), stored: true };
+      let blob;
+      if (saved) { const base = bytesOf(f, saved.a1, saved.a2)[0]; blob = saved.blob.slice(from - base, to - base + 1, 'audio/mpeg'); }
+      else blob = await fetchSlice(f, a1, a2, (x) => job.subs.forEach((g) => g(x)));
+      const file = await toFile(it, blob);
+      let stored = true;
+      try {
+        const c = await caches.open(AUDIO_CACHE);
+        await c.put(key, new Response(blob, { headers: { 'content-type': 'audio/mpeg', 'x-size': String(blob.size), 'x-sec': String(blob.size / f.bps), 'x-at': String(Date.now()) } }));
+      } catch { stored = false; }
+      return { file, stored };
+    })().finally(() => running.delete(key));
+    running.set(key, job);
+  }
+  if (onProgress) job.subs.add(onProgress);
+  return job.done;
+}
+export const fileName = ({ s, a1, a2 }) => `سورة ${surahName(s)} - ${a1 === a2 ? `الآية ${a1}` : `من ${a1} إلى ${a2}`}.mp3`;
+/** a proper MP3 file: whole frames, with the surah, ayat and reciter as its title */
+async function toFile(it, blob) {
+  const sound = await trimFrames(blob), name = fileName(it);
+  return new File([...id3({ TIT2: name.slice(0, -4), TPE1: it.rec.name.split(' — ')[0], TALB: `القرآن الكريم — ${RIWAYA[it.riwaya]}`, TRCK: it.s }), sound], name, { type: 'audio/mpeg' });
+}
+/** every part saved on this device, in mushaf order */
+export async function listSaved() {
+  try {
+    const c = await caches.open(AUDIO_CACHE), out = [];
+    for (const k of await c.keys()) {
+      const it = readKey(k.url); if (!it) continue;
+      const h = (await c.match(k)).headers;
+      it.bytes = +h.get('x-size') || 0; it.sec = +h.get('x-sec') || 0;
+      if (!it.bytes) try { const x = await rangeInfo(it.riwaya, it.rec.id, it.s, it.a1, it.a2); it.bytes = x.bytes; it.sec = x.sec; } catch { /* saved by an older version, timings not here */ }
+      out.push(it);
+    }
+    return out.sort((x, y) => x.s - y.s || x.a1 - y.a1 || x.a2 - y.a2 || x.key.localeCompare(y.key));
+  } catch { return []; }
+}
+export async function savedFile(key) {
+  const c = await caches.open(AUDIO_CACHE), r = await c.match(key);
+  return r ? toFile(readKey(key), await r.blob()) : null;
+}
+export async function deleteSaved(key) { await (await caches.open(AUDIO_CACHE)).delete(key); }
 const verseList = (a1, a2) => Array.from({ length: a2 - a1 + 1 }, (_, i) => a1 + i);
 async function versesCached(riwaya, rec, s, verses) {
   if (rec.only) return false;
@@ -117,17 +194,20 @@ class Player {
     this.el.addEventListener('error', () => { if (this.state === 'idle') return; if (this.full && this.#toVerses()) return; this.#set(navigator.onLine ? 'error' : 'offline'); });
     this.el.addEventListener('timeupdate', () => this.#tick());
     this.el.addEventListener('seeked', () => this.#tick());
+    // paused from outside: a call, or the headphones taken out
+    this.el.addEventListener('pause', () => { if (this.full && this.state === 'playing' && this.el.paused && !this.el.ended) this.#set('paused'); });
     this.el.addEventListener('playing', () => { if (this.full || this.items) this.#set('playing'); });
     this.el.addEventListener('waiting', () => { if ((this.full || this.items) && this.state !== 'paused') this.#set('loading'); });
   }
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
-  #set(st) { this.state = st; this.subs.forEach((f) => f(this)); }
+  #set(st) { this.state = st; if (st === 'idle') dropSound(this); else soundState(this, st === 'playing' || st === 'loading' ? 'playing' : 'paused'); this.subs.forEach((f) => f(this)); }
   async play({ riwaya, reciter, s, verses, repeatEach = 1, repeatAll = 1, rate = 1, onEnd, onLoop }) {
     this.stop(true);
     const rec = reciterOf(riwaya, reciter);
     this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, onEnd, onLoop };
     this.opts.riwaya = riwaya; this.opts.verses = verses;
     const token = this.token = Symbol('run');
+    this.#take();
     this.pos = { item: 0, file: 0, each: 1, all: 1 };
     this.#set('loading');
     if (await this.#openFull(token) || token !== this.token) return;
@@ -136,6 +216,10 @@ class Player {
     if (rec.only) return this.#set(navigator.onLine ? 'error' : 'offline');
     this.items = items;
     this.#load();
+  }
+  #take() {
+    const { s, rec, riwaya, verses: v } = this.opts;
+    takeSound(this, { title: `سورة ${surahName(s)} ${v.length > 1 ? `${v[0]}–${v[v.length - 1]}` : v[0]}`, artist: rec.name.split(' — ')[0], album: RIWAYA[riwaya] }, { play: () => this.resume(), pause: () => this.pause() });
   }
   // ----- one continuous recording: the passage is a list of segments inside a single file -----
   async #openFull(token) {
@@ -231,7 +315,7 @@ class Player {
   }
   #finish() { const cb = this.opts?.onEnd; this.stop(); cb?.(); }
   pause() { if (this.state === 'playing' || this.state === 'loading') { this.el.pause(); this.#set('paused'); } }
-  resume() { if (this.state === 'paused') this.el.play().then(() => this.#set('playing')).catch(() => this.#set('error')); }
+  resume() { if (this.state !== 'paused') return; this.#take(); this.el.play().then(() => this.#set('playing')).catch(() => this.#set('error')); }
   toggle() { this.state === 'paused' ? this.resume() : this.pause(); }
   setRate(r) { if (this.opts) this.opts.rate = r; this.el.playbackRate = r; }
   stop(silent) {

@@ -23,6 +23,7 @@ const VIEWS = {
   notebook: () => import('./views/notebook.js'),
   settings: () => import('./views/settings.js'),
   sync: () => import('./views/sync.js'),
+  downloads: () => import('./views/downloads.js'),
 };
 
 let cleanup = null, tracking = false, renderToken = 0;
@@ -49,7 +50,7 @@ async function route() {
   const nav = $('#nav');
   nav.hidden = key === 'onboarding' || !onboarded;
   $('#shell').classList.toggle('no-nav', nav.hidden);
-  nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === key && a.setAttribute('aria-current', 'page')));
+  nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === (key === 'downloads' ? 'mushaf' : key) && a.setAttribute('aria-current', 'page')));
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null; tracking = false;
   const mod = await VIEWS[key]();
@@ -88,6 +89,7 @@ async function boot() {
   const online = () => document.documentElement.classList.toggle('offline', !navigator.onLine);
   window.addEventListener('online', online); window.addEventListener('offline', online); online();
   route();
+  import('./views/downloads.js').then((m) => m.mountMini());
   // optional sync between devices
   import('./sync.js').then((m) => m.startSync());
   window.addEventListener('sync-stopped', () => toast('حُذفت النسخة السحابية من جهاز آخر، فتوقفت المزامنة هنا. بياناتك باقية على هذا الجهاز.', 'warn'));

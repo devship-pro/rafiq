@@ -20,6 +20,8 @@ const P = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  next: '<path d="M6 5.5v13l9.5-6.5z" fill="currentColor" stroke="none"/><path d="M18 6v12"/>',
+  prev: '<path d="M18 5.5v13L8.500 12z" fill="currentColor" stroke="none"/><path d="M6 6v12"/>',
   minus: '<path d="M5 12h14"/>',
   chevL: '<path d="M15 5l-7 7 7 7"/>',
   chevR: '<path d="M9 5l7 7-7 7"/>',
@@ -134,6 +136,14 @@ export function countWord(n, one, two, few, many) {
 }
 export function versesWord(n) { return countWord(n, 'آية واحدة', 'آيتان', 'آيات', 'آية'); }
 export function timesWord(n) { return countWord(n, 'مرة', 'مرتان', 'مرات', 'مرة'); }
+
+export const fileSize = (b) => (b >= 1048576 ? `${nf.format(Math.round(b / 104857.6) / 10)} م.ب` : `${num(Math.max(1, b / 1024))} ك.ب`);
+/** 75 -> 1:15 */
+export function clock(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
 
 /** progress ring svg */
 export function ring(frac, size = 120, stroke = 7, cls = '') {

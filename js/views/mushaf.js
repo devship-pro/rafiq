@@ -5,6 +5,7 @@ import { state, setKV, put, del, uid } from '../db.js';
 import { getMeta, surahName, loadSurah, count, fold, juzRanges, juzOf, RIWAYA } from '../quran.js';
 import { settings, saveSettings, coverage, verseStatus, STATUS, addPrior, learningPassage } from '../plan.js';
 import { player } from '../audio.js';
+import { openDownload } from '../download-sheet.js';
 import { verseHTML, tafsirGroups, tafsirHTML, TAFSIR_SRC, mark } from '../verses.js';
 import { icon, esc, num, toast, sheet, confirmSheet, versesWord } from '../ui.js';
 import { go } from '../main.js';
@@ -47,18 +48,18 @@ export async function render(root, params) {
     return rows.length ? `<div class="list">${rows.map((s) => {
       const total = st.riwaya === 'warsh' ? s.w.c : s.h.c;
       const fr = memFrac(s.n, total);
-      return `<a class="item" href="#/mushaf/${s.n}"><span class="num-badge">${num(s.n)}</span><span class="grow"><b style="font-weight:500;font-family:Amiri,serif;font-size:1.15rem">${esc(surahName(s.n))}</b><br><span class="meta">${s.type} · ${versesWord(total)}</span>${fr ? `<div class="bar mt-s" style="height:4px"><i style="width:${fr * 100}%"></i></div>` : ''}</span>${fr >= 1 ? `<span class="pill gold">محفوظة</span>` : fr ? `<span class="tiny muted">${num(fr * 100)}٪</span>` : ''}</a>`;
+      return `<div class="item-row"><a class="item" href="#/mushaf/${s.n}"><span class="num-badge">${num(s.n)}</span><span class="grow"><b style="font-weight:500;font-family:Amiri,serif;font-size:1.15rem">${esc(surahName(s.n))}</b><br><span class="meta">${s.type} · ${versesWord(total)}</span>${fr ? `<div class="bar mt-s" style="height:4px"><i style="width:${fr * 100}%"></i></div>` : ''}</span>${fr >= 1 ? `<span class="pill gold">محفوظة</span>` : fr ? `<span class="tiny muted">${num(fr * 100)}٪</span>` : ''}</a><button class="icon-btn" data-dl="${s.n}" aria-label="نزّل سورة ${esc(surahName(s.n))} ملف MP3">${icon('download')}</button></div>`;
     }).join('')}</div>` : `<div class="card empty">${icon('search')}<p>لا توجد سورة بهذا الاسم.</p></div>`;
   }
 
-  root.innerHTML = `<div class="page-h"><div><h1>المصحف</h1><p>${RIWAYA[st.riwaya]} · نص مجمع الملك فهد</p></div></div>
+  root.innerHTML = `<div class="page-h"><div><h1>المصحف</h1><p>${RIWAYA[st.riwaya]} · نص مجمع الملك فهد</p></div><a class="btn sm teal" href="#/downloads">${icon('headphones')} تنزيلاتي</a></div>
     <div class="row gap wrap mb">
       <input type="search" class="grow" style="min-width:200px" placeholder="ابحث عن سورة بالاسم أو الرقم…" value="${esc(query)}" data-q aria-label="ابحث عن سورة">
       <form class="row gap-s" data-goto style="flex:none"><select data-gs aria-label="السورة" style="width:150px">${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select><input type="number" min="1" value="1" data-ga aria-label="رقم الآية" style="width:80px"><button class="btn" type="submit">اذهب</button></form>
     </div>
     <div class="tabs" role="tablist">${[['surahs', 'السور'], ['juz', 'الأجزاء'], ['bm', 'العلامات']].map(([k, l]) => `<button role="tab" aria-selected="${listTab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
     <div data-list>${list()}</div>`;
-  root.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { listTab = b.dataset.tab; render(root, []); } };
+  root.onclick = (e) => { const d = e.target.closest('[data-dl]'); if (d) return openDownload({ s: +d.dataset.dl }); const b = e.target.closest('[data-tab]'); if (b) { listTab = b.dataset.tab; render(root, []); } };
   root.oninput = (e) => { if (e.target.dataset.q !== undefined) { query = e.target.value; if (listTab !== 'surahs') listTab = 'surahs'; root.querySelector('[data-list]').innerHTML = list(); } };
   root.onsubmit = (e) => {
     e.preventDefault();
@@ -99,7 +100,7 @@ async function reader(root, s, focusA) {
         <div class="row gap-s">${s > 1 ? `<a class="icon-btn" href="#/mushaf/${s - 1}" aria-label="السورة السابقة">${icon('chevR')}</a>` : ''}${s < 114 ? `<a class="icon-btn" href="#/mushaf/${s + 1}" aria-label="السورة التالية">${icon('chevL')}</a>` : ''}</div></div>
       <div class="surah-head"><h2>سورة ${esc(surahName(s))}</h2></div>
       <div class="row between wrap gap mb"><p class="small muted">${info.type} · ${versesWord(verses.length)} · الصفحات ${num(pg[0])}${pg[1] !== pg[0] ? '–' + num(pg[1]) : ''} · الجزء ${num(juzOf(st.riwaya, s, 1))}</p>
-        <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} خريطة المعاني</button>${workshopButton(true)}<button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${listenLabel()}</button></div></div>
+        <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} خريطة المعاني</button>${workshopButton(true)}<button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} التفسير</button><button class="btn sm ghost" data-playsurah>${listenLabel()}</button><button class="btn sm ghost" data-dl>${icon('download')} نزّل MP3</button></div></div>
       ${showTafsir ? `<p class="src mb">${TAFSIR_SRC}</p><div class="stack">${groups.map((g) => `<div class="verse-card">${g.verses.map((a) => `<span id="v-${a}" class="${cls(a)} q sm" data-v="${a}" role="button" tabindex="0">${verseHTML(verses[a - 1].t, a)}</span>`).join(' ')}<div class="mt-s">${tafsirHTML(g, st.riwaya)}</div></div>`).join('')}</div>`
         : `<div class="mushaf">${basmala ? '<p class="basmala" style="font-family:Amiri,serif" aria-label="بسم الله الرحمن الرحيم">﷽</p>' : ''}<p class="q">${verses.map((v, i) => `<span id="v-${i + 1}" class="${cls(i + 1)}" data-v="${i + 1}" role="button" tabindex="0">${esc(v.t)} ${mark(i + 1)}</span>`).join(' ')}</p></div>`}
       <div class="row wrap gap mt small muted">${STATUS.slice(1).map((x) => `<span class="row gap-s"><span class="dot-s st-${x.k}"></span>${x.label}</span>`).join('')}</div>`;
@@ -117,6 +118,7 @@ async function reader(root, s, focusA) {
         <button class="btn sm teal" data-play>${icon('headphones')} استمع</button>
         ${a < verses.length ? `<button class="btn sm ghost" data-playfrom>${icon('play')} استمع من هنا</button>` : ''}
         <button class="btn sm ghost" data-map>${icon('map')} خريطة معنى الآية</button>${workshopButton(true)}
+        <button class="btn sm ghost" data-dl>${icon('download')} نزّل MP3</button>
         <button class="btn sm ghost" data-bm>${icon('bookmark')} ${isBm(s, a) ? 'أزل العلامة' : 'علامة'}</button>
         <button class="btn sm ghost" data-note>${icon('pen')} ملاحظة</button>
       </div>
@@ -129,6 +131,7 @@ async function reader(root, s, focusA) {
         el.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;
           if ('workshop' in b.dataset) { close(); return practice(a); }
+          if ('dl' in b.dataset) { close(); return openDownload({ s, a1: a, a2: a }); }
           if ('map' in b.dataset) { close(); return showMap(a, true); }
           if (b.dataset.play !== undefined) player.play({ riwaya: st.riwaya, reciter: st.reciter[st.riwaya], s, verses: [a] });
           if (b.dataset.playfrom !== undefined) { close(); playFrom(a); }
@@ -214,6 +217,7 @@ async function reader(root, s, focusA) {
   root.onclick = async (e) => {
     if (e.target.closest('[data-workshop]')) return practice(focusA || 1);
     if (e.target.closest('[data-map]')) return showMap(focusA || 1);
+    if (e.target.closest('[data-dl]')) return openDownload({ s });
     if (e.target.closest('[data-taf]')) { showTafsir = !showTafsir; return go(location.hash); }
     if (e.target.closest('[data-playsurah]')) {
       if (player.state === 'playing' || player.state === 'loading') return player.pause();
