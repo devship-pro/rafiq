@@ -1,4 +1,4 @@
-import messages from './messages.js';
+const messages = globalThis.rafiqMessages || {}; // put there by start.js before any other file runs
 
 export const lang = typeof document === 'undefined' ? 'ar' : document.documentElement.lang;
 export const locale = lang === 'ar' ? 'ar-MA' : lang === 'fr' ? 'fr-FR' : 'en-GB';

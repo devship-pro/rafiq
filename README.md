@@ -125,7 +125,11 @@ It writes `data/meta.json`, `data/{hafs,warsh,tafsir}/001–114.json`, and `tool
 
 ## Project layout
 ```
-index.html, manifest.webmanifest, sw.js
+index.html, manifest.webmanifest
+sw.js                   opens the app from the device; keeps only files whose fingerprint is right
+tools/stamp.mjs         run before every release: writes the file list and fingerprints
+js/start.js             first file: loads translations when needed, then main.js
+js/net.js               data files with retries; never accepts an empty or cut file
 css/app.css             layout and components (no colours of its own), reduced-motion support
 css/theme.css           day and night colours, the lapis panel, header controls
 js/ornament.js          drawn ornament: star lattice, surah-name band, opening medallion

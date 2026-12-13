@@ -11,6 +11,33 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="رفيق القرآن">
 <link rel="preload" href="fonts/plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/meta.json" as="fetch" crossorigin>
+<!--startup-->
+<link rel="modulepreload" href="js/start.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/preferences.js">
+<link rel="modulepreload" href="js/locale.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/db.js">
+<link rel="modulepreload" href="js/quran.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/srs.js">
+<link rel="modulepreload" href="js/install.js">
+<link rel="modulepreload" href="js/sync.js">
+<link rel="modulepreload" href="js/sync-config.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/views/home.js">
+<link rel="modulepreload" href="js/ornament.js">
+<link rel="modulepreload" href="js/workshop.js">
+<link rel="modulepreload" href="js/verses.js">
+<link rel="modulepreload" href="js/practice.js">
+<link rel="modulepreload" href="js/memory-map.js">
+<link rel="modulepreload" href="js/themes.js">
+<link rel="modulepreload" href="js/miniatures.js">
+<link rel="modulepreload" href="js/passage.js">
+<link rel="modulepreload" href="js/start-picker.js">
+<!--/startup-->
 <script>
 try {
   const root = document.documentElement;
@@ -26,14 +53,14 @@ try {
 </head>
 <body>
 <div class="glow a"></div><div class="glow b"></div>
-<svg class="geo" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".8"><path d="M100 10l26 64 64 26-64 26-26 64-26-64-64-26 64-26z"/><path d="M36 36h128v128H36z" transform="rotate(45 100 100)"/><rect x="36" y="36" width="128" height="128"/><circle cx="100" cy="100" r="40"/><circle cx="100" cy="100" r="88"/></g></svg>
+<svg class="geo" width="0" height="0" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".8"><path d="M100 10l26 64 64 26-64 26-26 64-26-64-64-26 64-26z"/><path d="M36 36h128v128H36z" transform="rotate(45 100 100)"/><rect x="36" y="36" width="128" height="128"/><circle cx="100" cy="100" r="40"/><circle cx="100" cy="100" r="88"/></g></svg>
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="shell" id="shell">
   <nav class="nav" id="nav" aria-label="التنقل الرئيسي" hidden>
     <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><b>رفيق القرآن</b></div>
   </nav>
   <div class="workspace"><div id="preferences"></div>
-  <main id="main" tabindex="-1"></main></div>
+  <main id="main" tabindex="-1"><div class="loading" id="boot" role="status"><svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><i></i><p></p></div></main></div>
 </div>
 <span class="pill offline-pill" role="status">دون اتصال</span>
 <div id="toasts" aria-live="polite"></div>
@@ -44,6 +71,30 @@ try {
   </defs>
 </svg>
 <noscript><p style="padding:20px">يحتاج رفيق القرآن إلى تفعيل JavaScript.</p></noscript>
-<script type="module" src="js/main.js"></script>
+<script>
+// the first opening can be slow: say so, and offer another try if a file did not arrive
+(() => {
+  const box = document.getElementById('boot'), p = box.querySelector('p');
+  const t = { ar: ['جارٍ التحميل…', 'الاتصال بطيء. بياناتك محفوظة على جهازك.', 'إعادة المحاولة'], en: ['Loading…', 'The connection is slow. Your data is safe on this device.', 'Try again'], fr: ['Chargement…', 'La connexion est lente. Vos données sont en sécurité sur cet appareil.', 'Réessayer'] }[document.documentElement.lang] || [];
+  p.textContent = t[0];
+  window.startFailed = () => {
+    if (!box.isConnected || box.querySelector('button')) return;
+    p.textContent = t[1];
+    const b = document.createElement('button'); b.className = 'btn mt'; b.textContent = t[2]; b.onclick = () => location.reload(); box.append(b);
+  };
+  setTimeout(startFailed, 15000);
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  // while developing, files come straight from the disk
+  if (location.host === 'localhost:5173') { navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); return; }
+  window.rafiqWorker = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  rafiqWorker.catch(() => {});
+  // it fetches and checks every file. If the app has not started by then (a file arrived broken), start again from its copies
+  navigator.serviceWorker.ready.then(() => {
+    if (!box.isConnected || sessionStorage.getItem('rafiq-repaired')) return;
+    sessionStorage.setItem('rafiq-repaired', 1); location.reload();
+  }).catch(() => {});
+})();
+</script>
+<script type="module" src="js/start.js" onerror="startFailed()"></script>
 </body>
 </html>

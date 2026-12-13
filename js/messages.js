@@ -1152,5 +1152,6 @@ export default {
   "يبقى مقطعك الحالي كما هو، ويبدأ المقدار الجديد من المقطع التالي": ["Your current passage stays as it is. The new amount starts with the next one","Votre passage actuel reste inchangé. La nouvelle quantité commence au suivant"],
   "الانتقال إلى الموضع الجديد؟": ["Move to the new starting point?","Passer au nouveau point de départ ?"],
   "إن انتقلت الآن يُحذف تقدم هذه الجلسة، ومحفوظك السابق لا يتأثر. وإن تراجعت تكملها أولاً ثم تبدأ من الموضع الجديد": ["If you move now, this session's progress is deleted; what you memorized before is not affected. If you go back, you finish it first and then start from the new place","Si vous changez maintenant, la progression de cette séance est supprimée ; ce que vous avez déjà mémorisé n’est pas touché. Sinon, vous la terminez d’abord, puis vous commencez au nouvel endroit"],
-  "انتقل الآن": ["Move now","Changer maintenant"]
+  "انتقل الآن": ["Move now","Changer maintenant"],
+  "الاتصال بطيء ولم يصل الملف كاملاً. بياناتك محفوظة؛ أعد المحاولة": ["The connection is slow and the file did not arrive complete. Your data is safe; try again","La connexion est lente et le fichier n’est pas arrivé complet. Vos données sont en sécurité ; réessayez"]
 };

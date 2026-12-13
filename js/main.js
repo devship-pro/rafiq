@@ -1,6 +1,6 @@
 import { preferences } from './preferences.js';
 import { tr } from './locale.js';
-import { init, state, onChange } from './db.js';
+import { init, state, onChange, isSaving } from './db.js';
 import { loadMeta } from './quran.js';
 import { settings, logDay } from './plan.js';
 import { icon, toast, $ } from './ui.js';
@@ -46,6 +46,7 @@ export function applyPrefs() {
 
 async function route() {
   const token = ++renderToken;
+  if (updateReady() && navigator.mediaSession?.playbackState !== 'playing') return applyUpdate(); // changing page is a good moment: nothing is in progress
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
   const onboarded = state.kv.profile?.onboarded;
   if (!onboarded && name !== 'onboarding' && name !== 'sync') { location.replace('#/onboarding'); return; }
@@ -57,21 +58,48 @@ async function route() {
   nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === (key === 'downloads' ? 'mushaf' : key) && a.setAttribute('aria-current', 'page')));
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null; tracking = false;
-  const mod = await VIEWS[key]();
-  if (token !== renderToken) return;
   const main = $('#main');
-  main.innerHTML = '';
   const view = document.createElement('div');
   view.className = 'view';
-  main.append(view);
+  // say so when a page takes long to arrive, instead of leaving the old one there
+  const wait = document.createElement('div');
+  wait.className = 'loading'; wait.role = 'status'; wait.innerHTML = `<i></i><p>${tr("جارٍ التحميل…")}</p>`;
+  const slow = setTimeout(() => { if (token !== renderToken) return; if (!view.isConnected) main.innerHTML = ''; if (!view.childElementCount) main.prepend(wait); }, 350);
+  let mod, failed;
+  try { mod = await VIEWS[key](); } catch (e) { failed = e; }
+  if (token !== renderToken) return;
+  main.replaceChildren(...(wait.isConnected ? [wait] : []), view);
   try {
+    if (!mod) throw Object.assign(new Error('net'), { cause: failed });
     cleanup = (await mod.render(view, params.map(decodeURIComponent))) || null;
   } catch (e) {
     console.error(e);
-    view.innerHTML = `<div class="card empty">${icon('info')}<h2>${tr("تعذّر فتح هذه الصفحة")}</h2><p class="muted mt-s">${!navigator.onLine || e?.message === 'net' ? `${tr("تعذّر تحميل نص هذه السورة: يبدو أنك دون اتصال، ولم تُحفظ هذه البيانات على جهازك بعد. يمكنك تنزيل بيانات المصحف كاملة من الإعدادات ← البيانات ← «نزّل الكل»")}.` : `${tr("حدث خطأ غير متوقع. بياناتك محفوظة")}.`}</p><button class="btn mt" onclick="location.reload()">${tr("إعادة المحاولة")}</button></div>`;
+    const off = !navigator.onLine;
+    view.innerHTML = `<div class="card empty">${icon('info')}<h2>${tr("تعذّر فتح هذه الصفحة")}</h2><p class="muted mt-s">${!off && e?.message === 'net' ? `${tr("الاتصال بطيء ولم يصل الملف كاملاً. بياناتك محفوظة؛ أعد المحاولة")}.` : off ? `${tr("تعذّر تحميل نص هذه السورة: يبدو أنك دون اتصال، ولم تُحفظ هذه البيانات على جهازك بعد. يمكنك تنزيل بيانات المصحف كاملة من الإعدادات ← البيانات ← «نزّل الكل»")}.` : `${tr("حدث خطأ غير متوقع. بياناتك محفوظة")}.`}</p><button class="btn mt" onclick="location.reload()">${tr("إعادة المحاولة")}</button></div>`;
   }
+  clearTimeout(slow); wait.remove();
   if (document.activeElement === document.body || !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
+}
+
+// ---------- updates: downloaded in the background, then applied between two pages ----------
+let worker = null, replaced = false, applying = false;
+let lastApply = 0;
+try { lastApply = +sessionStorage.getItem('rafiq-applied') || 0; } catch { /* storage blocked */ }
+const updateReady = () => !applying && Date.now() - lastApply > 60000 && ( // never twice in a row
+  replaced || !!(worker?.waiting && navigator.serviceWorker.controller));
+async function applyUpdate() {
+  applying = true;
+  try { sessionStorage.setItem('rafiq-applied', Date.now()); } catch { /* storage blocked */ }
+  try { cleanup?.(); } catch { /* ignore */ }
+  cleanup = null;
+  for (let i = 0; i < 20 && isSaving(); i++) await new Promise((r) => setTimeout(r, 50));
+  if (worker?.waiting) {
+    const done = new Promise((r) => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
+    worker.waiting.postMessage('apply');
+    await done;
+  }
+  location.reload();
 }
 
 async function boot() {
@@ -107,12 +135,14 @@ async function boot() {
   // study time: counted only while a session or review is open and visible
   setInterval(() => { if (tracking && document.visibilityState === 'visible') logDay({ sec: 15 }); }, 15000);
   setInterval(checkReminder, 60000); checkReminder();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(`${tr("تحديث جديد جاهز؛ سيُطبَّق عند إعادة فتح التطبيق")}.`); });
-      });
+  if (globalThis.rafiqWorker) { // registered in index.html
+    const sw = navigator.serviceWorker;
+    if (sw.controller) sw.addEventListener('controllerchange', () => { replaced = true; });
+    globalThis.rafiqWorker.then((reg) => {
+      worker = reg;
+      if (updateReady() && performance.now() < 5000) applyUpdate(); // downloaded last time: start with it
+      let last = Date.now();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 1800000) { last = Date.now(); reg.update().catch(() => {}); } });
     }).catch(() => {});
   }
 }

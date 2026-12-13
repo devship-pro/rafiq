@@ -16,8 +16,8 @@
   color-scheme:dark;
   --bg0:#080a1b;--bg1:#0d1029;--bg2:#171b3f;
   --page:radial-gradient(120% 70% at 50% -10%,#212762 0%,#141841 32%,var(--bg1) 62%,var(--bg0) 100%);
-  --bar:rgba(10,12,32,.93);--side:rgba(8,10,27,.5);--raise:#171b3f;--float:rgba(20,24,56,.94);--veil:rgba(3,4,14,.66);
-  --topfade:linear-gradient(to bottom,rgba(17,20,52,.97) 72%,rgba(17,20,52,0));
+  --bar:rgba(10,12,32,.985);--side:rgba(8,10,27,.5);--raise:#171b3f;--float:rgba(20,24,56,.985);--veil:rgba(3,4,14,.66);
+  --topfade:linear-gradient(to bottom,rgba(17,20,52,.985) 90%,rgba(17,20,52,0));
   --panel:linear-gradient(165deg,#2c3585,#1c2260 58%,#171b4c);--panel-line:rgba(232,207,156,.3);
   --deep:0 18px 50px -18px #000;--focus:#a9dcff;--logo-a:#f6e6c2;--logo-b:#cfae70;
 }
@@ -34,8 +34,8 @@
   --action:#2b3990;--action-hi:#3545a6;--on-action:#fff;--lift:0 10px 22px -14px rgba(43,57,144,.9);
   --sel:#e6eafb;--sel-ink:#2b3990;--sel-line:#8593d6;
   --well:#f4f6fc;--knob:#fff;--lamp:#e3b65c;
-  --bar:rgba(255,255,255,.94);--side:rgba(255,255,255,.62);--raise:#fff;--float:rgba(255,255,255,.95);--veil:rgba(22,27,66,.42);
-  --topfade:linear-gradient(to bottom,rgba(232,238,250,.97) 72%,rgba(232,238,250,0));
+  --bar:rgba(255,255,255,.985);--side:rgba(255,255,255,.62);--raise:#fff;--float:rgba(255,255,255,.985);--veil:rgba(22,27,66,.42);
+  --topfade:linear-gradient(to bottom,rgba(232,238,250,.985) 90%,rgba(232,238,250,0));
   --panel:linear-gradient(165deg,#3a4bb4,#27338a 56%,#1e2772);--panel-line:transparent;
   --deep:0 18px 44px -20px rgba(22,27,66,.45);--focus:#3545a6;--logo-a:#3a4bb4;--logo-b:#27338a;
 }
@@ -45,7 +45,7 @@ html:not([data-theme=night]) :is(.glow,.geo,#sky){display:none}
 main:focus,[tabindex="-1"]:is(h1,h2,h3):focus{outline:none}
 
 /* surfaces that need a solid or lifted look by day */
-[data-theme=day] .card:not(.lapis),[data-theme=day] .mushaf{background:#fff;box-shadow:0 1px 2px rgba(22,27,66,.04),0 12px 28px -22px rgba(22,27,66,.35);backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-theme=day] .card:not(.lapis),[data-theme=day] .mushaf{background:#fff;box-shadow:0 1px 2px rgba(22,27,66,.04),0 12px 28px -22px rgba(22,27,66,.35)}
 [data-theme=day] .card .card{box-shadow:none}
 [data-theme=day] .item:hover{background:var(--glass2)}
 [data-theme=day] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23394067' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
@@ -89,7 +89,7 @@ body:is([data-page=home],[data-page=onboarding]) #preferences{display:flex}
 
 /* the illuminated panel */
 .lapis{position:relative;isolation:isolate;overflow:hidden;color:var(--ink)}
-.card.hero.lapis,.welcome-panel{background:var(--panel);border:1px solid var(--panel-line);box-shadow:var(--deep);backdrop-filter:none;-webkit-backdrop-filter:none}
+.card.hero.lapis,.welcome-panel{background:var(--panel);border:1px solid var(--panel-line);box-shadow:var(--deep)}
 .lattice{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:rgb(var(--foil));opacity:.34;
   -webkit-mask-image:radial-gradient(ellipse 72% 62% at 50% 46%,rgba(0,0,0,.07) 30%,#000 100%);mask-image:radial-gradient(ellipse 72% 62% at 50% 46%,rgba(0,0,0,.07) 30%,#000 100%)}
 .hero-body{position:relative;text-align:center;padding:8px 4px 2px}

@@ -1,57 +1,157 @@
-// Service worker: app shell precached; Quran/tafsir data cached on first use (or all at once from Settings).
-const VERSION = 'v15';
-const SHELL = `rafiq-shell-${VERSION}`;
+// Service worker. The app opens from the device's own storage and never waits for the network.
+// Every file is checked against its fingerprint before it is kept, so an empty, cut or outdated copy from the host is refused.
+// An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
+// FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
+/*stamp*/
+const VERSION = '15b693560f5b';
+const FILES = {
+  'css/app.css': '7d74b5717a0c',
+  'css/theme.css': 'f5eee555ffee',
+  'data/hafs/001.json': '3ac68161ef04',
+  'data/meta.json': 'afdeb71fcd14',
+  'data/pairs-hafs.json': '0c8b78004e9d',
+  'data/pairs-warsh.json': '32d81b8b1626',
+  'data/tafsir/001.json': 'cd2d02c7e3bf',
+  'data/warsh/001.json': '7763a5398f89',
+  'fonts/amiri-400.woff2': '22e632534a88',
+  'fonts/hafs18.woff2': '94bbb6ae4edc',
+  'fonts/plex-ar-300.woff2': '69204a03e152',
+  'fonts/plex-ar-400.woff2': '12042705dc1f',
+  'fonts/plex-ar-500.woff2': '73909ecf79d3',
+  'fonts/plex-ar-600.woff2': '492775fabc80',
+  'fonts/plex-lat-300.woff2': 'a69ccfafb7da',
+  'fonts/plex-lat-400.woff2': '696ade043847',
+  'fonts/plex-lat-500.woff2': 'b738c41cb94d',
+  'fonts/plex-lat-600.woff2': '3360a531ae34',
+  'fonts/warsh10.woff2': 'ee30fbc8ead5',
+  'icons/apple-touch-icon.png': 'cf0a8ad79ebc',
+  'icons/icon-192.png': '19adc3e49c20',
+  'icons/icon-512.png': '3ee501d12c33',
+  'icons/icon.svg': 'b350ebf17a72',
+  'icons/maskable-512.png': '3f593fc61f97',
+  'index.html': '4f520647edb2',
+  'js/audio.js': '13e40e0f6ee0',
+  'js/db.js': 'bb5931dbb5ee',
+  'js/download-sheet.js': '862aee7f1232',
+  'js/install.js': '1d82b842e3ad',
+  'js/library.js': '671a30571033',
+  'js/locale.js': 'd686e588b3e4',
+  'js/main.js': 'b6abf5781a64',
+  'js/media.js': '62fe5e2d851b',
+  'js/memory-map.js': '4186c2f88fe4',
+  'js/messages.js': '7ee0fff27aed',
+  'js/miniatures.js': '7ce32eb088fb',
+  'js/mp3.js': '8041af7dac59',
+  'js/net.js': '31f42a5449f2',
+  'js/ornament.js': '38d61ec9c7a5',
+  'js/passage.js': 'ed55762f12eb',
+  'js/plan.js': '5c5afc7451d8',
+  'js/practice.js': 'c568405f78a9',
+  'js/preferences.js': 'f2b082924a7f',
+  'js/quran.js': 'fdd8e332e1c7',
+  'js/sky.js': 'c90bb16a8d23',
+  'js/srs.js': 'f371207d7857',
+  'js/start-picker.js': '931e374852ba',
+  'js/start.js': 'f6f0cbab114f',
+  'js/sync-config.js': 'fc4c9415497c',
+  'js/sync.js': '395d7d487c86',
+  'js/themes.js': '1a42db466cd6',
+  'js/ui.js': 'cac93f48cdf2',
+  'js/vendor/qrcode.js': 'ea91d7118a53',
+  'js/verses.js': '54ab2af03ebb',
+  'js/views/downloads.js': 'd1e6c4e0d591',
+  'js/views/home.js': '71aebc342e82',
+  'js/views/mushaf.js': 'a25505f62b8b',
+  'js/views/notebook.js': '5719e246844f',
+  'js/views/onboarding.js': '3584f9fc816c',
+  'js/views/progress.js': '325027a660f5',
+  'js/views/review.js': 'e4b9290b68a8',
+  'js/views/session.js': '02e6fc1b8b75',
+  'js/views/settings.js': '0c72af46a808',
+  'js/views/sync.js': '8348a87db992',
+  'js/workshop.js': '8dee9fbc06fd',
+  'manifest.webmanifest': '81a1a08081a1',
+};
+/*end*/
+const PREFIX = 'rafiq-app-';
+const APP = PREFIX + VERSION;
 const DATA = 'rafiq-data-v1';
-const FILES = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/theme.css',
-  'js/ornament.js', 'js/locale.js', 'js/messages.js', 'js/preferences.js',
-  'js/start-picker.js', 'js/workshop.js', 'js/practice.js', 'data/pairs-hafs.json', 'data/pairs-warsh.json',
-  'js/memory-map.js', 'js/themes.js', 'js/miniatures.js',
-  'js/main.js', 'js/install.js', 'js/db.js', 'js/quran.js', 'js/plan.js', 'js/passage.js', 'js/srs.js', 'js/ui.js', 'js/audio.js', 'js/mp3.js', 'js/media.js', 'js/library.js', 'js/download-sheet.js', 'js/views/downloads.js', 'js/sky.js', 'js/verses.js',
-  'js/views/onboarding.js', 'js/views/home.js', 'js/views/session.js', 'js/views/review.js', 'js/views/mushaf.js', 'js/views/progress.js', 'js/views/notebook.js', 'js/views/settings.js', 'js/views/sync.js', 'js/sync.js', 'js/sync-config.js', 'js/vendor/qrcode.js',
-  'fonts/plex-ar-300.woff2', 'fonts/plex-ar-400.woff2', 'fonts/plex-ar-500.woff2', 'fonts/plex-ar-600.woff2',
-  'fonts/plex-lat-300.woff2', 'fonts/plex-lat-400.woff2', 'fonts/plex-lat-500.woff2', 'fonts/plex-lat-600.woff2',
-  'fonts/amiri-400.woff2', 'fonts/hafs18.woff2', 'fonts/warsh10.woff2',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
-  'data/meta.json', 'data/hafs/001.json', 'data/warsh/001.json', 'data/tafsir/001.json',
-];
+const BASE = new URL('./', self.location).href;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('rafiq-shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
+/** fingerprint of a file's content. Carriage returns are left out: git may change line endings */
+async function fingerprint(buf) {
+  const bytes = new Uint8Array(buf).filter((b) => b !== 13);
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...d.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function download(path) {
+  const want = FILES[path];
+  for (let i = 0; i < 6; i++) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+    try {
+      const r = await fetch(`${BASE}${path}?v=${want}${i ? `&r=${Date.now()}` : ''}`, { cache: 'no-store', signal: stop.signal });
+      if (r.ok) {
+        const buf = await r.arrayBuffer();
+        if (await fingerprint(buf) === want) return new Response(buf, { headers: { 'Content-Type': r.headers.get('Content-Type') || '', 'X-Print': want } });
+      }
+    } catch { /* try again */ } finally { clearTimeout(t); }
+    await pause(300 * 2 ** i);
+  }
+  throw new Error('download ' + path);
+}
+
+async function install() {
+  const names = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== APP);
+  const app = await caches.open(APP), older = await Promise.all(names.map((k) => caches.open(k)));
+  const todo = Object.keys(FILES);
+  const work = async () => {
+    for (let path; (path = todo.shift());) {
+      const key = BASE + path, same = (r) => r?.headers.get('X-Print') === FILES[path];
+      if (same(await app.match(key))) continue; // an earlier try was interrupted
+      let have = null;
+      for (const c of older) { const r = await c.match(key); if (same(r)) { have = r; break; } }
+      await app.put(key, have || await download(path));
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, work));
+  // the first version with checked files replaces the old kind of worker at once
+  if ((await caches.keys()).some((k) => k.startsWith('rafiq-shell-'))) await self.skipWaiting();
+}
+self.addEventListener('install', (e) => e.waitUntil(install()));
+self.addEventListener('message', (e) => { if (e.data === 'apply') self.skipWaiting(); });
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('rafiq-shell-') || (k.startsWith(PREFIX) && k !== APP)) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+async function appFile(path, request) {
+  const c = await caches.open(APP), hit = await c.match(BASE + path);
+  if (hit) return hit;
+  try { const r = await download(path); await c.put(BASE + path, r.clone()); return r; } catch { return fetch(request); }
+}
+// Quran, tafsir and timings: kept the first time they are opened, and only when the file is complete
+async function dataFile(url, request) {
+  const c = await caches.open(DATA), key = url.origin + url.pathname, hit = await c.match(key);
+  const reply = (text) => new Response(text, { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+  if (hit) { const text = await hit.text(); try { JSON.parse(text); return reply(text); } catch { await c.delete(key); } }
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch(i ? `${key}?r=${Date.now()}` : request, i ? { cache: 'no-store' } : undefined);
+    if (!r.ok) return r;
+    const text = await r.text();
+    try { JSON.parse(text); } catch { await pause(200 * 2 ** i); continue; } // empty or cut: ask again
+    await c.put(key, reply(text));
+    return reply(text);
+  }
+  return Response.error();
+}
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // audio etc. go straight to the network
-  // verified Quran data never changes for a given build: cache first
-  if (/\/data\/(hafs|warsh|tafsir|audio)\//.test(url.pathname)) {
-    e.respondWith(caches.open(DATA).then(async (c) => {
-      const hit = (await c.match(e.request)) || (await caches.match(e.request));
-      if (hit) return hit;
-      const res = await fetch(e.request);
-      if (res.ok) c.put(e.request, res.clone());
-      return res;
-    }));
-    return;
-  }
-  if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then((r) => { caches.open(SHELL).then((c) => c.put('index.html', r.clone())); return r; }).catch(() => caches.match('index.html')));
-    return;
-  }
-  // app shell: network first (fresh updates), cached copy when offline or slow
-  e.respondWith((async () => {
-    const cache = await caches.open(SHELL);
-    const net = fetch(e.request).then((r) => { if (r.ok) cache.put(e.request, r.clone()); return r; });
-    const timeout = new Promise((res) => setTimeout(res, 2500));
-    try {
-      const r = await Promise.race([net, timeout]);
-      if (r) return r;
-    } catch { /* offline */ }
-    return (await cache.match(e.request, { ignoreSearch: true })) || net;
-  })());
+  if (e.request.method !== 'GET' || !url.href.startsWith(BASE)) return; // audio etc. go straight to the network
+  const path = e.request.mode === 'navigate' ? 'index.html' : (url.origin + url.pathname).slice(BASE.length);
+  if (Object.hasOwn(FILES, path)) e.respondWith(appFile(path, e.request));
+  else if (/^data\/.+\.json$/.test(path)) e.respondWith(dataFile(url, e.request));
 });
 
 self.addEventListener('notificationclick', (e) => {

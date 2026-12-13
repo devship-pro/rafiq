@@ -1,10 +1,11 @@
 import { tr, lang } from './locale.js';
+import { fetchJSON } from './net.js';
 // Verified Quran data access. Text never mixes narrations: every call takes the riwaya explicitly.
 let meta;
 const cache = new Map();
 
 export async function loadMeta() {
-  meta = await (await fetch('data/meta.json')).json();
+  meta = await fetchJSON('data/meta.json');
   return meta;
 }
 export const getMeta = () => meta;
@@ -18,7 +19,7 @@ export const RIWAYA = { hafs: tr("حفص عن عاصم"), warsh: tr("ورش عن
 const pad = (n) => String(n).padStart(3, '0');
 async function getJSON(url) {
   if (cache.has(url)) return cache.get(url);
-  const p = fetch(url).catch(() => { throw new Error('net'); }).then((r) => { if (!r.ok) throw new Error('net'); return r.json(); });
+  const p = fetchJSON(url);
   cache.set(url, p);
   try { return await p; } catch (e) { cache.delete(url); throw e; }
 }

@@ -9,6 +9,7 @@ import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, coun
 import { go, applyPrefs } from '../main.js';
 import { installSection } from '../install.js';
 import { appearance } from '../preferences.js';
+import { fetchJSONText } from '../net.js';
 import { fitPassage, movePassage } from '../passage.js';
 import { syncSection, syncClick } from './sync.js';
 
@@ -63,7 +64,7 @@ export async function render(root, params) {
     <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || `${tr("تلاوة متصلة للسورة كاملة دون تقطيع بين الآيات")}.`)} ${tr("يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة")}.</p>`)}
   ${section('look', tr("المظهر والحركة"), 'moon', `${appearance()}
     <label class="field mt"><span>${tr("حجم خط المصحف")}</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
-    <p class="q sm center mt-s" data-qpreview>${esc((await loadSurah(st.riwaya, 1))[st.riwaya === 'hafs' ? 1 : 0].t)}</p>
+    <p class="q sm center mt-s" data-qpreview></p>
     <label class="field mt"><span>${tr("حجم خط الواجهة")}</span><input type="range" min="0.9" max="1.25" step="0.05" value="${st.uiSize}" data-range="uiSize"></label>
     <div class="field mt"><span>${tr("شدة الحركة")}</span><div class="seg" role="radiogroup">${[['full', tr("كاملة")], ['calm', tr("هادئة")], ['none', tr("بلا حركة")]].map(([k, l]) => `<button role="radio" aria-pressed="${st.motion === k}" data-motion="${k}">${l}</button>`).join('')}</div><span class="tiny muted">${tr("يُحترم إعداد «تقليل الحركة» في جهازك دائماً")}.</span></div>
     <div class="mt">${toggle('stars', st.stars, tr("النجوم المتلألئة في الخلفية"))}</div>`)}
@@ -87,6 +88,9 @@ export async function render(root, params) {
       <li>${tr("لا يتحقق التطبيق من التلاوة صوتياً، ولا يولّد تفسيراً أو أسئلة؛ تأملاتك تُعرض دائماً منفصلة عن التفسير المعتمد")}.</li>
     </ul>
     <p class="tiny muted mt-s">${tr("إصدار البيانات")} ${num(SCHEMA)} · ${tr("بيانات المصحف")} ${esc(meta.built)}</p>`)}`;
+
+  // the font sample arrives by itself: Settings opens even if its text cannot be loaded
+  loadSurah(st.riwaya, 1).then((v) => { const el = root.querySelector('[data-qpreview]'); if (el) el.textContent = v[st.riwaya === 'hafs' ? 1 : 0].t; }, () => {});
 
   if (params[0]) setTimeout(() => root.querySelector('#sec-' + params[0])?.scrollIntoView({ block: 'start' }), 50);
 
@@ -284,7 +288,7 @@ async function downloadAllData(btn) {
   for (let s = 1; s <= 114; s++) { const p = String(s).padStart(3, '0'); urls.push(`data/hafs/${p}.json`, `data/warsh/${p}.json`, `data/tafsir/${p}.json`); }
   const c = await caches.open('rafiq-data-v1');
   let done = 0, failed = 0;
-  const work = async () => { while (urls.length) { const u = urls.shift(); try { if (!(await c.match(new URL(u, location.href).href))) { const r = await fetch(u); if (r.ok) await c.put(new URL(u, location.href).href, r); else failed++; } } catch { failed++; } done++; btn.textContent = `${tr("جارٍ التنزيل…")} ${Math.round((done / 342) * 100)}${tr("٪")}`; } };
+  const work = async () => { while (urls.length) { const u = urls.shift(); try { const key = new URL(u, location.href).href; if (!(await c.match(key).then((r) => r?.json()).catch(() => null))) await c.put(key, new Response(await fetchJSONText(u), { headers: { 'Content-Type': 'application/json; charset=utf-8' } })); } catch { failed++; } done++; btn.textContent = `${tr("جارٍ التنزيل…")} ${Math.round((done / 342) * 100)}${tr("٪")}`; } };
   await Promise.all([work(), work(), work(), work()]);
   toast(failed ? tr("تعذّر تنزيل بعض الملفات؛ أعد المحاولة") : tr("المصحف والتفسير محفوظان للعمل دون اتصال"), failed ? '' : 'gold');
   go(location.hash);
