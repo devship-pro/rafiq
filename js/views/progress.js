@@ -22,7 +22,7 @@ export async function render(root) {
   const planned28 = lastNDays(28).filter((d) => d.planned).length || 1;
   const maxWeek = Math.max(60, ...week.map((d) => d.rec?.sec || 0));
   const surahRows = s.surahs.filter((x) => surahView === 'all' || x.mem || x.c[1]);
-  const statusColors = ['rgba(255,255,255,.14)', 'var(--blue)', 'var(--teal)', 'var(--peach)', 'var(--gold)'];
+  const statusColors = ['rgba(var(--w),.14)', 'var(--blue)', 'var(--teal)', 'var(--peach)', 'var(--gold)'];
 
   root.innerHTML = `
   <div class="page-h"><div><h1>${tr("تقدمي")}</h1><p>${RIWAYA[st.riwaya]} · ${tr("رحلتك خطوة بخطوة")}</p></div></div>
@@ -55,7 +55,7 @@ export async function render(root) {
   <section class="card mt" aria-labelledby="h-cal">
     <div class="card-h"><h2 id="h-cal">${icon('target')} ${tr("تقويم الحفظ")}</h2><span class="tiny muted">${tr("آخر 12 أسبوعاً")}</span></div>
     <div class="cal" role="img" aria-label="${tr("أيام النشاط في آخر 12 أسبوعاً")}">${(() => { const pad = days84[0].dow; return '<i style="visibility:hidden"></i>'.repeat(pad) + days84.map((d) => { const r = d.rec; const lvl = !r ? 0 : r.sessions ? 3 : r.reviews >= 3 || r.sec > 900 ? 2 : d.active ? 1 : 0; return `<i class="${lvl ? 'l' + lvl : ''} ${d.d === today() ? 't' : ''}" title="${dateLabel(d.d)}"></i>`; }).join(''); })()}</div>
-    <div class="row gap wrap tiny muted mt-s"><span class="row gap-s"><i class="dot-s" style="background:rgba(127,214,208,.3);border-radius:3px"></i>${tr("نشاط")}</span><span class="row gap-s"><i class="dot-s" style="background:rgba(127,214,208,.55);border-radius:3px"></i>${tr("مراجعة وافرة")}</span><span class="row gap-s"><i class="dot-s" style="background:rgba(232,207,156,.75);border-radius:3px"></i>${tr("حفظ جديد")}</span></div>
+    <div class="row gap wrap tiny muted mt-s"><span class="row gap-s"><i class="dot-s" style="background:rgba(var(--teal-c),.3);border-radius:3px"></i>${tr("نشاط")}</span><span class="row gap-s"><i class="dot-s" style="background:rgba(var(--teal-c),.55);border-radius:3px"></i>${tr("مراجعة وافرة")}</span><span class="row gap-s"><i class="dot-s" style="background:rgba(var(--gold-c),.75);border-radius:3px"></i>${tr("حفظ جديد")}</span></div>
   </section>
 
   <section class="card mt" aria-labelledby="h-juz">

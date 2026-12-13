@@ -50,6 +50,7 @@ async function route() {
   const onboarded = state.kv.profile?.onboarded;
   if (!onboarded && name !== 'onboarding' && name !== 'sync') { location.replace('#/onboarding'); return; }
   const key = VIEWS[name] ? name : 'home';
+  document.body.dataset.page = key;
   const nav = $('#nav');
   nav.hidden = key === 'onboarding' || !onboarded;
   $('#shell').classList.toggle('no-nav', nav.hidden);

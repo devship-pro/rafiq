@@ -17,11 +17,12 @@ try {
   const lang = localStorage.getItem('rafiq-language');
   root.lang = ['en','fr'].includes(lang) ? lang : 'ar';
   root.dir = root.lang === 'ar' ? 'rtl' : 'ltr';
-  root.dataset.theme = localStorage.getItem('rafiq-theme') === 'night' ? 'night' : 'day';
+  const theme = localStorage.getItem('rafiq-theme');
+  root.dataset.theme = theme === 'day' || theme === 'night' ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
 } catch {}
 </script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/calm.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 <div class="glow a"></div><div class="glow b"></div>
@@ -31,7 +32,7 @@ try {
   <nav class="nav" id="nav" aria-label="التنقل الرئيسي" hidden>
     <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><b>رفيق القرآن</b></div>
   </nav>
-  <div class="workspace"><header id="preferences"></header>
+  <div class="workspace"><div id="preferences"></div>
   <main id="main" tabindex="-1"></main></div>
 </div>
 <span class="pill offline-pill" role="status">دون اتصال</span>

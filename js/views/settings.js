@@ -8,6 +8,7 @@ import { RECITERS } from '../audio.js';
 import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, countWord, timesWord } from '../ui.js';
 import { go, applyPrefs } from '../main.js';
 import { installSection } from '../install.js';
+import { appearance } from '../preferences.js';
 import { syncSection, syncClick } from './sync.js';
 
 export async function render(root, params) {
@@ -59,8 +60,8 @@ export async function render(root, params) {
   ${section('audio', tr("الصوت"), 'headphones', `
     <label class="field"><span>${tr("القارئ")} (${RIWAYA[st.riwaya]})</span><select data-reciter>${RECITERS[st.riwaya].map((r) => `<option value="${r.id}" ${st.reciter[st.riwaya] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
     <p class="tiny muted mt-s">${esc(RECITERS[st.riwaya].find((r) => r.id === st.reciter[st.riwaya])?.note || `${tr("تلاوة متصلة للسورة كاملة دون تقطيع بين الآيات")}.`)} ${tr("يحتاج الصوت إلى اتصال، إلا ما حفظته على جهازك من داخل الجلسة")}.</p>`)}
-  ${section('look', tr("المظهر والحركة"), 'moon', `
-    <label class="field"><span>${tr("حجم خط المصحف")}</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
+  ${section('look', tr("المظهر والحركة"), 'moon', `${appearance()}
+    <label class="field mt"><span>${tr("حجم خط المصحف")}</span><input type="range" min="0.8" max="1.6" step="0.05" value="${st.quranSize}" data-range="quranSize"></label>
     <p class="q sm center mt-s" data-qpreview>${esc((await loadSurah(st.riwaya, 1))[st.riwaya === 'hafs' ? 1 : 0].t)}</p>
     <label class="field mt"><span>${tr("حجم خط الواجهة")}</span><input type="range" min="0.9" max="1.25" step="0.05" value="${st.uiSize}" data-range="uiSize"></label>
     <div class="field mt"><span>${tr("شدة الحركة")}</span><div class="seg" role="radiogroup">${[['full', tr("كاملة")], ['calm', tr("هادئة")], ['none', tr("بلا حركة")]].map(([k, l]) => `<button role="radio" aria-pressed="${st.motion === k}" data-motion="${k}">${l}</button>`).join('')}</div><span class="tiny muted">${tr("يُحترم إعداد «تقليل الحركة» في جهازك دائماً")}.</span></div>

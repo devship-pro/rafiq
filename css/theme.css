@@ -1,0 +1,181 @@
+/* Colour and character. Lapis and gold, the two pigments of an illuminated mushaf:
+   by night they fill the sky, by day they stay on the panel and the page turns white. */
+:root,.lapis,.map-land{
+  --w:255,255,255;--gold-c:232,207,156;--teal-c:127,214,208;--blue-c:147,180,238;--peach-c:234,181,141;--rose-c:238,150,168;
+  --ink:#f0f1f8;--ink2:#cdd1e4;--mut:#a6abc5;--mut2:#9095b1;--qink:#f8f3e6;
+  --line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.18);
+  --glass:rgba(255,255,255,.05);--glass2:rgba(255,255,255,.085);--glass3:rgba(255,255,255,.13);
+  --gold:#e8cf9c;--gold2:#f3e2bd;--goldbg:rgba(232,207,156,.13);
+  --teal:#8fdcd6;--tealbg:rgba(127,214,208,.13);--blue:#a6c1f2;--bluebg:rgba(147,180,238,.14);
+  --peach:#f0bf99;--peachbg:rgba(234,181,141,.14);--rose:#f5b3c1;--rosebg:rgba(238,120,140,.15);--violet:#bfaaea;
+  --action:#ecd3a0;--action-hi:#f6e3ba;--on-action:#1d1707;--lift:0 10px 26px -14px rgba(232,207,156,.6);
+  --sel:rgba(232,207,156,.14);--sel-ink:#f3e2bd;--sel-line:rgba(232,207,156,.6);
+  --well:rgba(6,8,26,.5);--knob:#d8dbea;--lamp:#e8cf9c;--foil:232,207,156;
+}
+:root{
+  color-scheme:dark;
+  --bg0:#080a1b;--bg1:#0d1029;--bg2:#171b3f;
+  --page:radial-gradient(120% 70% at 50% -10%,#212762 0%,#141841 32%,var(--bg1) 62%,var(--bg0) 100%);
+  --bar:rgba(10,12,32,.93);--side:rgba(8,10,27,.5);--raise:#171b3f;--float:rgba(20,24,56,.94);--veil:rgba(3,4,14,.66);
+  --topfade:linear-gradient(to bottom,rgba(17,20,52,.97) 72%,rgba(17,20,52,0));
+  --panel:linear-gradient(165deg,#2c3585,#1c2260 58%,#171b4c);--panel-line:rgba(232,207,156,.3);
+  --deep:0 18px 50px -18px #000;--focus:#a9dcff;--logo-a:#f6e6c2;--logo-b:#cfae70;
+}
+:root[data-theme=day]{
+  color-scheme:light;
+  --w:24,32,84;--gold-c:176,124,28;--teal-c:20,112,122;--blue-c:52,82,170;--peach-c:184,94,40;--rose-c:186,52,78;
+  --bg0:#f3f6fc;--bg1:#f3f6fc;--bg2:#fff;
+  --page:linear-gradient(180deg,#dbe5f8 0,#e9effa 230px,#f3f6fc 560px);
+  --ink:#161b42;--ink2:#394067;--mut:#596083;--mut2:#666d90;--qink:#11163a;
+  --line:#dde3f1;--line2:#c2cbe2;--glass:#fff;--glass2:#f0f3fb;--glass3:#e3e8f6;
+  --gold:#8d6212;--gold2:#70490a;--goldbg:#f9f0dc;
+  --teal:#136873;--tealbg:#e0f1f2;--blue:#3150a6;--bluebg:#e7edfb;
+  --peach:#9c4c1d;--peachbg:#fcece0;--rose:#ab2d49;--rosebg:#fceaee;--violet:#674fae;
+  --action:#2b3990;--action-hi:#3545a6;--on-action:#fff;--lift:0 10px 22px -14px rgba(43,57,144,.9);
+  --sel:#e6eafb;--sel-ink:#2b3990;--sel-line:#8593d6;
+  --well:#f4f6fc;--knob:#fff;--lamp:#e3b65c;
+  --bar:rgba(255,255,255,.94);--side:rgba(255,255,255,.62);--raise:#fff;--float:rgba(255,255,255,.95);--veil:rgba(22,27,66,.42);
+  --topfade:linear-gradient(to bottom,rgba(232,238,250,.97) 72%,rgba(232,238,250,0));
+  --panel:linear-gradient(165deg,#3a4bb4,#27338a 56%,#1e2772);--panel-line:transparent;
+  --deep:0 18px 44px -20px rgba(22,27,66,.45);--focus:#3545a6;--logo-a:#3a4bb4;--logo-b:#27338a;
+}
+#lg stop:first-child{stop-color:var(--logo-a)}
+#lg stop:last-child{stop-color:var(--logo-b)}
+html:not([data-theme=night]) :is(.glow,.geo,#sky){display:none}
+main:focus,[tabindex="-1"]:is(h1,h2,h3):focus{outline:none}
+
+/* surfaces that need a solid or lifted look by day */
+[data-theme=day] .card:not(.lapis),[data-theme=day] .mushaf{background:#fff;box-shadow:0 1px 2px rgba(22,27,66,.04),0 12px 28px -22px rgba(22,27,66,.35);backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-theme=day] .card .card{box-shadow:none}
+[data-theme=day] .item:hover{background:var(--glass2)}
+[data-theme=day] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23394067' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+[data-theme=day] .num-badge{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2l5.3 5.3H32.7V14.7L38 20l-5.3 5.3V32.7H25.3L20 38l-5.3-5.3H7.3V25.3L2 20l5.3-5.3V7.3H14.7z' fill='none' stroke='%23b07c1c' stroke-opacity='.75' stroke-width='1.3'/%3E%3C/svg%3E")}
+[data-theme=day] .pair .qr{box-shadow:none;border:1px solid var(--line)}
+[dir=ltr] select{background-position:right 12px center}
+[dir=ltr] .switch input:checked+.tr::after{transform:translateX(18px)}
+[dir=ltr] .arrow{transform:scaleX(-1)}
+.q,.tafsir{direction:rtl;unicode-bidi:isolate}
+.switch input:checked+.tr{background:var(--action)}
+.switch input:checked+.tr::after{background:var(--on-action)}
+.check input:checked+.box{background:var(--action);border-color:var(--action)}
+.ring .ring-fg{stroke:var(--lamp)}
+[data-theme=day] .ring .ring-fg{stroke:#c08a26}
+
+/* navigation */
+.workspace{width:100%;position:relative}
+.nav a[aria-current=page]{font-weight:500}
+.nav a[aria-current=page] .ic{filter:none}
+@media(max-width:899px){
+  .nav a{font-size:clamp(.62rem,2.75vw,.76rem);gap:2px}
+  .nav a .ic{width:48px;height:28px;padding:3px 0;border-radius:14px;transition:background .2s}
+  .nav a[aria-current=page] .ic{background:var(--sel)}
+}
+
+/* theme and language: on the first screen and the home page; always in Settings */
+#preferences{display:none;align-items:center;gap:8px}
+body:is([data-page=home],[data-page=onboarding]) #preferences{display:flex}
+#preferences{position:absolute;z-index:3;top:20px;inset-inline-end:max(16px,calc((100% - 980px)/2 + 16px))}
+#preferences .icon-btn,#preferences select{border:1px solid var(--line2);background-color:var(--glass);border-radius:13px;min-height:42px;height:42px}
+#preferences .icon-btn{width:42px}
+#preferences select{width:auto;padding-block:4px;padding-inline:12px 32px;font-size:.86rem;background-position:left 9px center}
+[dir=ltr] #preferences select{background-position:right 9px center}
+[data-page=home] .hello>div{padding-inline-end:150px}
+@media(min-width:900px){#preferences{top:34px;inset-inline-end:max(36px,calc((100% - 980px)/2 + 36px))}}
+@media(max-width:420px){#preferences{inset-inline-end:12px}}
+.theme-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.theme-card{padding:6px 6px 10px;border-radius:16px;border:1px solid var(--line2);background:var(--glass);color:var(--ink2);cursor:pointer;display:grid;gap:8px;justify-items:center;font-size:.9rem}
+.theme-card[aria-pressed=true]{border-color:var(--sel-line);background:var(--sel);color:var(--sel-ink);box-shadow:0 0 0 1px var(--sel-line)}
+.theme-card svg{display:block;width:100%;height:auto;border-radius:11px}
+
+/* the illuminated panel */
+.lapis{position:relative;isolation:isolate;overflow:hidden;color:var(--ink)}
+.card.hero.lapis,.welcome-panel{background:var(--panel);border:1px solid var(--panel-line);box-shadow:var(--deep);backdrop-filter:none;-webkit-backdrop-filter:none}
+.lattice{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:rgb(var(--foil));opacity:.34;
+  -webkit-mask-image:radial-gradient(ellipse 72% 62% at 50% 46%,rgba(0,0,0,.07) 30%,#000 100%);mask-image:radial-gradient(ellipse 72% 62% at 50% 46%,rgba(0,0,0,.07) 30%,#000 100%)}
+.hero-body{position:relative;text-align:center;padding:8px 4px 2px}
+.hero-body .row.wrap{justify-content:center}
+.hero .kicker{font-size:.9rem;color:var(--gold)}
+.hero .btn.primary{width:100%;max-width:420px}
+.opening{font-size:calc(1.9rem * var(--qsize));line-height:2;margin:10px 0 4px;text-wrap:balance}
+.ayat-range{color:var(--ink2);margin-top:8px;font-size:.95rem}
+
+/* surah name band, as it heads a surah in print */
+.cartouche{position:relative;display:flex;align-items:center;justify-content:center;width:min(100%,340px);min-height:62px;margin:12px auto 0;padding:4px 40px;color:var(--gold)}
+.cartouche :is(b,h2){position:relative;font-family:"Amiri",serif;font-weight:400;font-size:1.65rem;line-height:1.5;color:var(--gold2)}
+[dir=ltr] .cartouche :is(b,h2){font-family:var(--ui);font-size:1.2rem;font-weight:500}
+.cartouche.wide{width:min(100%,460px);margin:4px auto 10px}
+
+@media(min-width:760px){
+  .card.hero.lapis{display:flex;flex-direction:column;justify-content:center;padding:28px}
+  .opening{font-size:calc(2.25rem * var(--qsize))}
+  .today-side .study-tools{grid-template-columns:1fr}
+}
+.today-side{display:flex;flex-direction:column;gap:14px}
+.today-side>section{flex:1}
+.today-side .empty{display:grid;place-content:center;justify-items:center}
+.rhythm .row{flex-wrap:wrap;gap:5px}
+.rhythm .row span:first-child{font-size:1rem;color:var(--ink);font-weight:500}
+.week{margin-top:14px}
+.week i,.week i.off{background:var(--glass2);border:1px solid transparent;color:var(--mut);font-size:.85rem;font-style:normal;font-variant-numeric:tabular-nums}
+.week i.off{background:transparent;border:1px dashed var(--line2)}
+.week i.on{background:var(--lamp);color:#3a2905;box-shadow:none}
+.week i.today{border:0;box-shadow:0 0 0 2px var(--bg2),0 0 0 4px var(--sel-ink);color:var(--ink);font-weight:600}
+.week i.on.today{color:#3a2905}
+.week .ic{width:16px;height:16px;stroke-width:2.4}
+
+/* the two study tools are doors, not buttons: quiet cards with their own picture */
+.map-open,.lens-open{background:var(--glass);border:1px solid var(--line);color:var(--ink)}
+.map-open:hover,.lens-open:hover{background:var(--glass2);border-color:var(--line2)}
+.map-open>.ic,.lens-open>.ic{color:var(--mut)}
+.lens-emblem{color:var(--gold);border-color:rgba(var(--gold-c),.45);background:var(--goldbg)}
+.lens-away>.ic{background:var(--goldbg);border-color:rgba(var(--gold-c),.45)}
+.map-land{direction:rtl}
+[data-install-card].notice{margin-top:16px}
+
+/* first screen */
+.ob{min-height:calc(100dvh - 60px)}
+body[data-page=onboarding] main{padding-top:74px}
+.ob:has(.welcome){max-width:840px}
+.welcome{padding:0}
+.welcome-panel{border-radius:28px;padding:34px 22px 30px}
+.welcome-panel .lattice{-webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 42%,transparent 42%,#000 100%);mask-image:radial-gradient(ellipse 60% 70% at 50% 42%,transparent 42%,#000 100%)}
+.shamsa{display:block;width:clamp(150px,24dvh,208px);height:auto;margin:0 auto 10px;color:var(--gold)}
+.welcome h1{font-size:clamp(2.3rem,7vw,3.1rem);line-height:1.4;color:var(--gold2);margin:0}
+[dir=ltr] .welcome h1{font-family:var(--ui);font-weight:500;font-size:clamp(1.8rem,6vw,2.5rem)}
+.welcome .lead{color:var(--ink2);text-wrap:balance}
+.welcome .btn.primary{min-width:210px}
+.welcome .card{padding:18px}
+.welcome .card .ic{display:inline-block;vertical-align:middle;margin-inline-end:9px;color:var(--sel-ink)}
+.welcome .card b{font-size:1.08rem;font-weight:500;color:var(--ink)}
+.welcome .card p{margin-top:5px;text-wrap:pretty}
+.ob-nav{background:linear-gradient(to top,var(--bg0) 62%,transparent)}
+@media(max-width:759px){
+  .welcome .grid{gap:9px}
+  .welcome .card{padding:12px 15px;display:grid;grid-template-columns:auto 1fr;align-items:center}
+  .welcome .card .ic{grid-row:span 2;width:25px;height:25px;margin-inline-end:15px}
+  .welcome .card p{margin:0}
+}
+
+/* the band is two mirrored ends that each cover half the width, so the rules stretch and the finials do not */
+.cartouche .band{position:absolute;inset:0;display:flex;direction:ltr}
+.cartouche .band i{flex:1;overflow:hidden}
+.cartouche .band svg{display:block;height:62px;width:400px}
+.cartouche .band i+i{transform:scaleX(-1)}
+
+/* fills: bright gilt for marks and bars, since the gold used for text is too dark to glow on white */
+:root,.lapis{--gilt:#e8cf9c;--ember:#eab58d}
+:root[data-theme=day]{--gilt:#cb942c;--ember:#cf6d31}
+.bar>i,.st-4,.dots i.extra.on{background:var(--gilt)}
+.st-3{background:var(--ember)}
+.steps i.cur{background:var(--sel-ink)}
+input[type=range],input[type=checkbox],.radio-row input{accent-color:var(--sel-ink)}
+[data-theme=day] .btn.teal{background:var(--sel);border-color:transparent;color:var(--sel-ink)}
+[data-theme=day] .btn.teal:hover{background:#d9dff8}
+[data-theme=day] .tri-count{background:var(--glass2);border-color:transparent}
+[data-theme=day] .vs.s2{box-shadow:inset 0 -2px 0 rgba(var(--teal-c),.3)}
+[data-theme=day] .step-head .n{background:var(--sel);color:var(--sel-ink)}
+.lens .lens-nav select{padding-inline:14px 34px}
+[data-theme=day] :is(.lens-tabs button[aria-pressed=true],.map-pages [aria-pressed=true]){background:var(--sel);color:var(--sel-ink);border-color:transparent}
+[data-theme=day] :is(.map-sheet,.lens) .sheet-title{color:var(--ink)}
+[data-theme=day] .lens-lines i.lit{background:var(--gilt)}
+.lapis{--ink2:#e2e5f4;--mut:#d3d8ee}

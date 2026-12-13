@@ -126,7 +126,10 @@ It writes `data/meta.json`, `data/{hafs,warsh,tafsir}/001–114.json`, and `tool
 ## Project layout
 ```
 index.html, manifest.webmanifest, sw.js
-css/app.css             theme (night sky, glass, gold milestones), reduced-motion support
+css/app.css             layout and components (no colours of its own), reduced-motion support
+css/theme.css           day and night colours, the lapis panel, header controls
+js/ornament.js          drawn ornament: star lattice, surah-name band, opening medallion
+js/preferences.js       theme (day / night / match device) and language, kept per device
 js/main.js              router, prefs, study-time tracking, SW registration
 js/db.js                IndexedDB stores + schema/migrations + backup validation
 js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normalization

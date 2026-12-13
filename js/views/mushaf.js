@@ -1,3 +1,4 @@
+import { cartouche } from '../ornament.js';
 import { tr } from '../locale.js';
 // Quran explorer: surahs, juz, bookmarks, reader with tafsir, audio, notes and memorisation status.
 import { openWorkshop, workshopButton } from '../workshop.js';
@@ -99,7 +100,7 @@ async function reader(root, s, focusA) {
     root.innerHTML = `
       <div class="row between gap mb"><a class="btn sm ghost" href="#/mushaf">${icon('chevR')} ${tr("السور")}</a>
         <div class="row gap-s">${s > 1 ? `<a class="icon-btn" href="#/mushaf/${s - 1}" aria-label="${tr("السورة السابقة")}">${icon('chevR')}</a>` : ''}${s < 114 ? `<a class="icon-btn" href="#/mushaf/${s + 1}" aria-label="${tr("السورة التالية")}">${icon('chevL')}</a>` : ''}</div></div>
-      <div class="surah-head"><h2>${tr("سورة")} ${esc(surahName(s))}</h2></div>
+      ${cartouche(`<h2>${tr("سورة")} ${esc(surahName(s))}</h2>`, 'wide')}
       <div class="row between wrap gap mb"><p class="small muted">${tr(info.type)} · ${versesWord(verses.length)} · ${tr("الصفحات")} ${num(pg[0])}${pg[1] !== pg[0] ? '–' + num(pg[1]) : ''} · ${tr("الجزء")} ${num(juzOf(st.riwaya, s, 1))}</p>
         <div class="row wrap gap-s"><button class="btn sm teal" data-map>${icon('map')} ${tr("خريطة المعاني")}</button>${workshopButton(true)}<button class="btn sm ${showTafsir ? 'teal' : 'ghost'}" data-taf aria-pressed="${showTafsir}">${icon('book')} ${tr("التفسير")}</button><button class="btn sm ghost" data-playsurah>${listenLabel()}</button><button class="btn sm ghost" data-dl>${icon('download')} ${tr("نزّل MP")}3</button></div></div>
       ${showTafsir ? `<p class="src mb">${TAFSIR_SRC}</p><div class="stack">${groups.map((g) => `<div class="verse-card">${g.verses.map((a) => `<span id="v-${a}" class="${cls(a)} q sm" data-v="${a}" role="button" tabindex="0">${verseHTML(verses[a - 1].t, a)}</span>`).join(' ')}<div class="mt-s">${tafsirHTML(g, st.riwaya)}</div></div>`).join('')}</div>`

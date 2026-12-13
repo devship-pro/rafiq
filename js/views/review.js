@@ -107,7 +107,7 @@ async function reviewOne(root, id, queue) {
   function reinforceView(p) {
     const target = 3;
     if (R.reinfPhase === 2) return `<p class="teal mt">${icon('check')} ${tr("أتممت تمرين التثبيت. سيعود إليك المقطع غداً")}.</p>`;
-    return `<div class="card mt" style="text-align:start;background:rgba(234,181,141,.06);border-color:rgba(234,181,141,.3)">
+    return `<div class="card mt" style="text-align:start;background:rgba(var(--peach-c),.06);border-color:rgba(var(--peach-c),.3)">
       <b style="font-weight:500">${icon('repeat')} ${tr("تمرين تثبيت قصير")}</b>
       ${R.reinfPhase === 0 ? `<p class="small muted mt-s">${tr("اقرأ المقطع بالنظر بتركيز")} ${timesWord(target)}${tr("، ")}${tr("ثم سمّعه دون نظر")}.</p>
         <div class="stack mt-s">${range.map((a) => `<p class="q sm">${verseHTML(verses[a - 1].t, a)}</p>`).join('')}</div>

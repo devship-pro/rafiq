@@ -309,8 +309,8 @@ export async function render(root, params) {
           <div class="mt-s">${verseBody}</div>
           <div class="mt">${actions}</div>
         </div>
-        ${showLink ? `<div class="verse-card mt" style="border-color:rgba(127,214,208,.4)"><b style="font-weight:500">${icon('layers')} ${tr("اربط الآيات")} ${num(S.a1)}–${num(linkTarget)}</b><p class="small muted mt-s">${tr("أغمض عينيك وسمّعها متصلة من أولها، لتثبت مواضع الانتقال بين الآيات")}.</p><button class="btn teal mt-s" data-link="${linkTarget}">${tr("سمّعتها متصلة")}</button></div>` : ''}
-        ${okCount === n && (n === 1 || S.memo.linkedUpTo >= S.a2) && !S.memo.linked && n > 1 ? `<div class="verse-card mt" style="border-color:rgba(232,207,156,.5)"><b style="font-weight:500">${icon('star')} ${tr("سمّع المقطع كاملاً")}</b><p class="small muted mt-s">${tr("من الآية")} ${num(S.a1)} ${tr("إلى")} ${num(S.a2)} ${tr("دون نظر")}.</p><button class="btn primary mt-s" data-linkall>${tr("سمّعته كاملاً")}</button></div>` : ''}
+        ${showLink ? `<div class="verse-card mt" style="border-color:rgba(var(--teal-c),.4)"><b style="font-weight:500">${icon('layers')} ${tr("اربط الآيات")} ${num(S.a1)}–${num(linkTarget)}</b><p class="small muted mt-s">${tr("أغمض عينيك وسمّعها متصلة من أولها، لتثبت مواضع الانتقال بين الآيات")}.</p><button class="btn teal mt-s" data-link="${linkTarget}">${tr("سمّعتها متصلة")}</button></div>` : ''}
+        ${okCount === n && (n === 1 || S.memo.linkedUpTo >= S.a2) && !S.memo.linked && n > 1 ? `<div class="verse-card mt" style="border-color:rgba(var(--gold-c),.5)"><b style="font-weight:500">${icon('star')} ${tr("سمّع المقطع كاملاً")}</b><p class="small muted mt-s">${tr("من الآية")} ${num(S.a1)} ${tr("إلى")} ${num(S.a2)} ${tr("دون نظر")}.</p><button class="btn primary mt-s" data-linkall>${tr("سمّعته كاملاً")}</button></div>` : ''}
         ${S.memo.linked ? `<p class="teal mt">${icon('check')} ${tr("ربطت المقطع كاملاً. انتقل إلى الخطوة التالية")}.</p>` : ''}
         <p class="tiny muted mt">${tr("عدد التكرار وحده لا يدل على الحفظ؛ المعيار أن تسترجع الآية صحيحة دون نظر")}.</p>`;
     },
@@ -352,7 +352,7 @@ export async function render(root, params) {
           <div class="row gap-s mt-s"><button class="btn sm ghost" data-newcloze>${icon('shuffle')} ${tr("كلمات أخرى")}</button><span class="tiny muted">${tr("كشفت")} ${num(rev.size)} ${tr("كلمة")}</span></div>`;
       }
       return `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${t.mode === k}" data-tmode="${k}">${l}</button>`).join('')}</div>${body}
-        <div class="card tight mt" style="background:rgba(10,12,32,.4)">
+        <div class="card tight mt" style="background:var(--well)">
           <div class="row wrap gap" style="justify-content:space-around">
             <div class="field center"><span class="tiny muted">${tr("الأخطاء")}</span><div class="stepper"><button data-cnt="mistakes:-1" aria-label="${tr("أنقص الأخطاء")}">${icon('minus')}</button><output>${num(t.mistakes)}</output><button data-cnt="mistakes:1" aria-label="${tr("زد الأخطاء")}">${icon('plus')}</button></div></div>
             <div class="field center"><span class="tiny muted">${tr("التردد")}</span><div class="stepper"><button data-cnt="hesitations:-1" aria-label="${tr("أنقص التردد")}">${icon('minus')}</button><output>${num(t.hesitations)}</output><button data-cnt="hesitations:1" aria-label="${tr("زد التردد")}">${icon('plus')}</button></div></div>
@@ -443,7 +443,7 @@ export async function render(root, params) {
         body = `<p class="kicker">${tr("تحقق من المحاولة")} ${num(k)}</p>
           <p class="small muted mt-s">${tr("قارن ما سمّعته بالنص، وعُدّ أخطاءك وترددك بصدق")}.</p>
           ${pageText()}
-          <div class="card tight mt" style="background:rgba(10,12,32,.4)"><div class="row wrap gap" style="justify-content:space-around">
+          <div class="card tight mt" style="background:var(--well)"><div class="row wrap gap" style="justify-content:space-around">
             <div class="field center"><span class="tiny muted">${tr("الأخطاء")}</span><div class="stepper"><button data-tricnt="m:-1" aria-label="${tr("أنقص الأخطاء")}">${icon('minus')}</button><output>${num(t.m)}</output><button data-tricnt="m:1" aria-label="${tr("زد الأخطاء")}">${icon('plus')}</button></div></div>
             <div class="field center"><span class="tiny muted">${tr("التردد")}</span><div class="stepper"><button data-tricnt="h:-1" aria-label="${tr("أنقص التردد")}">${icon('minus')}</button><output>${num(t.h)}</output><button data-tricnt="h:1" aria-label="${tr("زد التردد")}">${icon('plus')}</button></div></div>
             <div class="field center"><span class="tiny muted">${tr("آيات كشفتها")}</span><output style="font-size:1.3rem">${num(t.peek.length)}</output></div>

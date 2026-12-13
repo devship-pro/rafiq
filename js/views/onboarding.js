@@ -1,4 +1,4 @@
-import { landscape } from '../landscape.js';
+import { lattice, shamsa } from '../ornament.js';
 import { tr } from '../locale.js';
 import { setKV } from '../db.js';
 import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } from '../quran.js';
@@ -41,14 +41,14 @@ export async function render(root) {
 
   const screens = [
     () => `<div class="welcome">
-      ${landscape()}
+      <div class="welcome-panel lapis">${lattice()}${shamsa()}
       <h1>${tr("رفيق القرآن")}</h1>
       <p class="lead" style="max-width:540px;margin:8px auto 18px">${tr("رفيق هادئ يساعدك على حفظ القرآن الكريم بفهم، وتثبيته بمراجعة ذكية، والمداومة عليه كل يوم")}.</p>
-      <button class="btn primary big" data-next>${tr("لنبدأ")} ${icon('chevL')}</button>
-      <div class="grid three" style="text-align:start;max-width:840px;margin:26px auto 0">
-        <div class="card tight">${icon("book")}<b class="gold">${tr("افهم")}</b><p class="small muted">${tr("التفسير الميسر بجانب كل آية")}</p></div>
-        <div class="card tight">${icon("target")}<b class="teal">${tr("احفظ")}</b><p class="small muted">${tr("خطوات متدرجة واسترجاع نشط")}</p></div>
-        <div class="card tight">${icon("review")}<b style="color:var(--blue)">${tr("ثبّت")}</b><p class="small muted">${tr("مراجعة متباعدة تتكيّف معك")}</p></div>
+      <button class="btn primary big" data-next>${tr("لنبدأ")} ${icon('chevL')}</button></div>
+      <div class="grid three" style="text-align:start;max-width:840px;margin:16px auto 0">
+        <div class="card tight">${icon("book")}<b>${tr("افهم")}</b><p class="small muted">${tr("التفسير الميسر بجانب كل آية")}</p></div>
+        <div class="card tight">${icon("target")}<b>${tr("احفظ")}</b><p class="small muted">${tr("خطوات متدرجة واسترجاع نشط")}</p></div>
+        <div class="card tight">${icon("review")}<b>${tr("ثبّت")}</b><p class="small muted">${tr("مراجعة متباعدة تتكيّف معك")}</p></div>
       </div>
       ${installButton()}
       <p class="tiny muted mt">${tr("بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب")}${syncAvailable() ? `${tr("؛ ")}${tr("والمزامنة بين أجهزتك اختيارية")}` : ""}.</p>

@@ -1,4 +1,4 @@
-import { landscape } from '../landscape.js';
+import { lattice, cartouche } from '../ornament.js';
 import { tr } from '../locale.js';
 import { openWorkshop, workshopButton } from '../workshop.js';
 import { mapButton, openMap } from '../memory-map.js';
@@ -42,8 +42,8 @@ export async function render(root) {
 
   const heroBody = () => {
     if (!assign) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s">${tr("أتممت حفظ القرآن كاملاً في خطتك")}</h2><p class="muted mt-s">${tr("الحمد لله. صار وردك اليومي مراجعة وتثبيتاً")}.</p>`;
-    const range = `<div class="mt-s"><span class="today-range">${tr("سورة")} ${esc(surahName(assign.s))}</span> <span class="muted">— ${assign.a1 === assign.a2 ? `${tr("الآية")} ${assign.a1}` : `${tr("الآيات")} ${assign.a1}–${assign.a2}`}</span></div>
-      <p class="q sm mt-s" style="opacity:.85;line-height:1.9">${esc(firstWords)}…</p>`;
+    const range = `${cartouche(`<b>${tr("سورة")} ${esc(surahName(assign.s))}</b>`)}<p class="ayat-range">${assign.a1 === assign.a2 ? `${tr("الآية")} ${assign.a1}` : `${tr("الآيات")} ${assign.a1}–${assign.a2}`}</p>
+      <p class="q opening">${esc(firstWords)}…</p>`;
     const meta = `<div class="row wrap gap-s mt-s"><span class="pill gold">${versesWord(assign.a2 - assign.a1 + 1)}</span><span class="pill">${icon('clock')} ${tr("نحو")} ${minutes(est.newMin)}</span><span class="pill">${RIWAYA[st.riwaya]}</span></div>`;
     const pr = active?.method === 'triple' && st.triple.prayer && active.tri?.attempts.length >= st.triple.recite ? prayerProgress(active) : null;
     if (pr && !pr.ok) return `<p class="kicker">${tr("التثبيت مع الصلوات")}</p>${range}
@@ -64,7 +64,7 @@ export async function render(root) {
 
   ${advices.map((a) => `<div class="notice ${a.tone === 'warn' ? 'warn' : a.tone === 'gold' ? 'gold' : ''} mb" data-adv="${esc(a.id)}">${icon(a.tone === 'gold' ? 'star' : a.tone === 'warn' ? 'info' : 'moon')}<div class="grow"><b style="font-weight:500">${esc(a.title)}</b><p class="small mt-s">${esc(a.text)}</p><div class="row wrap gap-s mt-s">${a.actions.map((x) => `<button class="btn sm teal" data-advact="${esc(x.id)}">${esc(x.label)}</button>`).join('')}<button class="btn sm ghost" data-dismiss="${esc(a.id)}">${tr("ليس الآن")}</button></div></div></div>`).join('')}
   <div class="grid two">
-    <section class="card hero" aria-labelledby="h-today">${landscape()}<h2 id="h-today" class="sr">${tr("حفظ اليوم")}</h2><div style="position:relative">${heroBody()}${assign && !active && !assign.resume ? `<div class="mt-s">${startButton()}</div>` : ''}</div></section>
+    <section class="card hero lapis" aria-labelledby="h-today">${lattice()}<h2 id="h-today" class="sr">${tr("حفظ اليوم")}</h2><div class="hero-body">${heroBody()}${assign && !active && !assign.resume ? `<div class="mt-s">${startButton()}</div>` : ''}</div></section>
     <div class="today-side">
     <div class="card rhythm"><div class="row between small"><span class="muted">${tr("مداومتك هذا الأسبوع")}</span><span class="muted">${tr("أيام النشاط")}: ${num(week.filter((w) => w.active).length)} ${tr("من")} ${num(week.length)}</span></div>
       <div class="week mt-s">${week.map((w) => `<div><i class="${w.active ? 'on' : w.planned ? '' : 'off'} ${w.d === day ? 'today' : ''}" title="${w.active ? tr("يوم عمل") : ''}">${w.active ? icon("check") : num(Number(w.d.slice(-2)))}</i><span>${[tr("أحد"), tr("إثنين"), tr("ثلاثاء"), tr("أربعاء"), tr("خميس"), tr("جمعة"), tr("سبت")][w.dow]}</span></div>`).join('')}</div>
