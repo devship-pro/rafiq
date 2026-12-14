@@ -20,6 +20,82 @@ service cloud.firestore {
         allow list: if false;
       }
     }
+    // Public OAuth client identifier only. Only a project administrator may set it.
+    match /config/google { allow get: if true; }
+    // Protected rooms keep the account and device registry outside the study data.
+    function signed() { return request.auth != null; }
+    function owns(id) {
+      return signed() && get(/databases/$(database)/documents/owners/$(id)).data.uid == request.auth.uid;
+    }
+    function member(id) {
+      return owns(id) || (signed() && exists(/databases/$(database)/documents/owners/$(id)/devices/$(request.auth.uid)));
+    }
+    function active(d) { return request.time < d.created + duration.value(5,'m'); }
+    function offerValid(d) {
+      return d.keys().hasOnly(['owner','room','created']) && d.owner == request.auth.uid
+        && owns(d.room) && d.created == request.time;
+    }
+    match /profiles/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow create: if signed() && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/owners/$(request.resource.data.room)).data.uid == uid;
+    }
+    match /owners/{id} {
+      allow get: if member(id);
+      allow create: if signed() && validCode(id) && request.resource.data.uid == request.auth.uid;
+      match /devices/{uid} {
+        allow read, delete: if owns(id);
+        allow create, update: if owns(id) && uid != request.auth.uid
+          && approved(id,uid,request.resource.data.pin);
+      }
+    }
+    function approved(id,uid,pin) {
+      let d = getAfter(/databases/$(database)/documents/invites/$(pin)).data;
+      return d.room == id && d.uid == uid && d.accepted == true && active(d)
+        && !('accepted' in get(/databases/$(database)/documents/invites/$(pin)).data);
+    }
+    match /invites/{pin} {
+      allow get: if signed() && active(resource.data)
+        && (resource.data.owner == request.auth.uid || resource.data.uid == request.auth.uid);
+      allow create: if signed() && pin.matches('^[0-9]{6}$') && offerValid(request.resource.data);
+      allow delete: if signed() && resource.data.owner == request.auth.uid;
+      allow update: if signed() && (
+        (!active(resource.data) && offerValid(request.resource.data)) ||
+        (active(resource.data) && (
+          (!('uid' in resource.data) && request.resource.data.uid == request.auth.uid
+            && request.resource.data.check.matches('^[0-9]{6}$')
+            && request.resource.data.name in ['Android','iOS','Web']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid','name','check'])) ||
+          (resource.data.owner == request.auth.uid && 'uid' in resource.data && !('accepted' in resource.data)
+            && request.resource.data.accepted == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted']))
+        )));
+    }
+    match /rooms/{id} {
+      allow get: if member(id);
+      allow create, update: if member(id) && smallDoc();
+      match /{part}/{doc} {
+        allow get, delete: if member(id) && part in ['x','m'];
+        allow create, update: if member(id) && part in ['x','m'] && smallDoc();
+      }
+    }
+    // Only the server can grant a verified email session. Any current device
+    // can remove a session. Check membership on every data request.
+    function emailMember(id) {
+      return signed() && request.auth.uid.matches('^mail_[a-f0-9]{48}$')
+        && exists(/databases/$(database)/documents/emailRooms/$(id)/devices/$(request.auth.uid));
+    }
+    match /emailRooms/{id} {
+      allow get: if emailMember(id);
+      allow create, update: if emailMember(id) && smallDoc();
+      match /devices/{session} {
+        allow get, list, delete: if emailMember(id);
+      }
+      match /{part}/{record} {
+        allow get, delete: if part in ['x','m'] && emailMember(id);
+        allow create, update: if part in ['x','m'] && emailMember(id) && smallDoc();
+      }
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

@@ -3,7 +3,7 @@
 An Arabic (RTL), local-first web app (PWA) that coaches Quran memorization step by step:
 retrieval practice, spaced review, meaning, listening, and progress — for **ورش عن نافع** or **حفص عن عاصم**.
 
-No account, no paid API, no build step, no npm dependencies. All your data stays in your browser (IndexedDB); syncing between your own devices is optional.
+The web client runs directly from static files. IndexedDB keeps your progress locally. Sync is optional. For passwordless sign-in see [Google sign-in setup](GOOGLE-LOGIN.md). See [sync and pairing](SYNC.md) and [native builds](MOBILE.md).
 
 ## Two ways to memorize
 
@@ -87,7 +87,7 @@ Press **«ثبّت التطبيق»** (first screen, home page, or the top of ا
 ## Sync between devices (optional, free)
 Each person can link their phone and computer: الإعدادات ← المزامنة بين الأجهزة ← «فعّل المزامنة», then scan the QR code on the other device. No account: a random 32-character sync code is the only key to that person's data.
 
-It uses **Cloud Firestore** on Firebase's free Spark plan through its REST API (no SDK). The section stays hidden until `js/sync-config.js` is filled in.
+The app uses Cloud Firestore with a bundled SDK listener and conditional REST writes. Leave the API key empty to hide sync.
 
 **One-time setup (owner of the deployment):**
 1. console.firebase.google.com → **Add project** (Analytics off).
@@ -97,9 +97,9 @@ It uses **Cloud Firestore** on Firebase's free Spark plan through its REST API (
 
 The API key is public by design; the rules protect the data (documents can be read or written only by exact code, never listed).
 
-**How it works:** changes are batched (pushed ~30 s after you stop, at most every 5 min while busy, and when the app goes to the background) and pulled when the app opens, regains focus, or every 3 minutes. Each record keeps its last-change time and the newest wins; deletions leave a marker; study-time counters are kept per device and added up; appearance settings stay per device. Every commit is conditional on nothing having changed since it was read, so two devices never overwrite each other. Restoring a backup replaces the data on all linked devices.
+Changes queue locally and normally start uploading within 1–3 seconds. See [SYNC.md](SYNC.md) for conflicts, backups, pairing and deployment.
 
-**Free-tier capacity (approx.):** a typical person stores 20–60 KB and uses ~10–20 writes per active day, so the free 1 GiB / 20,000 writes per day covers roughly a thousand daily active users. Past that, sync pauses until the daily reset (no charges on Spark); everything keeps working offline on each device.
+Firestore usage depends on time online, listeners and write frequency. Monitor quotas before a wider rollout.
 
 ## Sources (never mixed between riwayat)
 - **Quran text:** King Fahd Glorious Quran Printing Complex (KFGQPC) Unicode text — Hafs v18 and Warsh v10 — and their matching fonts, via the `thetruetruth/quran-data-kfgqpc` repository.
@@ -150,7 +150,7 @@ js/mp3.js               cuts on whole MP3 frames, ID3 title
 js/library.js           player of the downloads
 js/media.js             lock-screen controls, one sound at a time
 js/download-sheet.js    choose a range and download it
-js/sync.js              optional device sync (Firestore REST), merge rules
+js/sync.js              device sync (Firestore SDK and REST), merge rules
 js/sync-config.js       Firebase apiKey + projectId (empty = sync hidden)
 firestore.rules         security rules to publish in the Firebase console
 js/views/*.js           onboarding, home, session (8 steps), review, mushaf, progress, notebook, settings

@@ -1,6 +1,8 @@
+import { accountStatus } from './account-status.js';
 import { lattice, shamsa } from '../ornament.js';
-import { tr } from '../locale.js';
-import { setKV } from '../db.js';
+import { FIREBASE } from '../sync-config.js';
+import { tr, label } from '../locale.js';
+import { setKV, state } from '../db.js';
 import { getMeta, surahName, count, juzRanges, RIWAYA, loadSurah, fold, arNum } from '../quran.js';
 import { STARTS, startPatch, METHODS, AMOUNTS, LEVELS, DAYS, DEFAULTS, recommendAmount, amountLabel, saveSettings, addPrior, settings } from '../plan.js';
 import { icon, esc, toast, minutes, versesWord } from '../ui.js';
@@ -44,15 +46,20 @@ export async function render(root) {
       <div class="welcome-panel lapis">${lattice()}${shamsa()}
       <h1>${tr("رفيق القرآن")}</h1>
       <p class="lead" style="max-width:540px;margin:8px auto 18px">${tr("رفيق هادئ يساعدك على حفظ القرآن الكريم بفهم، وتثبيته بمراجعة ذكية، والمداومة عليه كل يوم")}.</p>
-      <button class="btn primary big" data-next>${tr("لنبدأ")} ${icon('chevL')}</button></div>
+      ${accountStatus('welcome')}
+      ${FIREBASE.googleLogin && !state.kv.sync ? `<div class="row wrap gap" style="justify-content:center">
+        <button class="btn primary big" data-google-login>${icon('cloud')} ${label('تسجيل الدخول باستخدام Google','Sign in with Google','Se connecter avec Google')}</button>
+        <button class="btn ghost big" data-next>${label('المتابعة كضيف','Continue as guest','Continuer sans compte')}</button></div>`
+        : `<button class="btn primary big" data-next>${tr('لنبدأ')} ${icon('chevL')}</button>`}</div>
       <div class="grid three" style="text-align:start;max-width:840px;margin:16px auto 0">
         <div class="card tight">${icon("book")}<b>${tr("افهم")}</b><p class="small muted">${tr("التفسير الميسر بجانب كل آية")}</p></div>
         <div class="card tight">${icon("target")}<b>${tr("احفظ")}</b><p class="small muted">${tr("خطوات متدرجة واسترجاع نشط")}</p></div>
         <div class="card tight">${icon("review")}<b>${tr("ثبّت")}</b><p class="small muted">${tr("مراجعة متباعدة تتكيّف معك")}</p></div>
       </div>
       ${installButton()}
-      <p class="tiny muted mt">${tr("بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب")}${syncAvailable() ? `${tr("؛ ")}${tr("والمزامنة بين أجهزتك اختيارية")}` : ""}.</p>
-      ${syncAvailable() ? `<button class="link small mt" data-pair>${tr("تستخدم التطبيق على جهاز آخر؟ اربط هذا الجهاز")}</button>` : ''}
+      <p class="tiny muted mt" ${state.kv.sync ? 'hidden' : ''}>${tr("بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب")}${syncAvailable() ? `${tr("؛ ")}${tr("والمزامنة بين أجهزتك اختيارية")}` : ""}.</p>
+      ${state.kv.sync?.googleUid ? `<button class="link small mt" data-mail-off>${label('تسجيل الخروج','Sign out','Déconnexion')}</button>` : ''}
+      ${syncAvailable() && !state.kv.sync ? `<button class="link small mt" data-pair>${tr("تستخدم التطبيق على جهاز آخر؟ اربط هذا الجهاز")}</button>` : ''}
     </div>`,
     () => `<h1>${tr("بأي رواية تقرأ؟")}</h1><p class="lead">${tr("يُعرض النص والصوت والترقيم بحسب الرواية، ولا تُخلط الروايتان أبداً. يمكنك التغيير لاحقاً")}.</p>
       <div class="stack" role="radiogroup" aria-label="${tr("الرواية")}">
@@ -151,6 +158,8 @@ export async function render(root) {
 
   root.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
+    if ('mailOff' in t.dataset) { import('../account.js').then(m=>m.logout()); return; }
+    if ('googleLogin' in t.dataset) { import('../account.js').then(m=>m.login()); return; }
     if (t.dataset.pair !== undefined) { import('./sync.js').then((m) => m.linkSheet()); return; }
     if (t.dataset.next !== undefined) {
       if (d.step === 3 && d.startMode === 'custom') { const n = count(d.riwaya, d.start.s); if (!(d.start.a >= 1 && d.start.a <= n)) return toast(`${tr("رقم الآية بين 1 و")}${n}`); }

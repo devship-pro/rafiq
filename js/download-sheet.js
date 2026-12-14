@@ -8,6 +8,7 @@ import { icon, esc, num, toast, sheet, versesWord, fileSize, clock } from './ui.
 
 /** hands a file to the browser, which puts it in the device's downloads */
 export function saveFile(file) {
+  if (window.phoneSave) return window.phoneSave(file);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = file.name;
@@ -20,7 +21,7 @@ export const NO_ROOM = `${tr("نُزّل الملف، لكن لا مساحة ت�
 /** one tap: download a range with a reciter and save the file */
 export async function downloadNow(riwaya, reciter, s, a1, a2, onProgress) {
   const { file, stored } = await downloadPassage(riwaya, reciter, s, a1, a2, onProgress);
-  saveFile(file);
+  await saveFile(file);
   toast(stored ? `${tr("نُزّل ملف")} «${file.name.slice(0, -4)}»` : NO_ROOM, stored ? 'gold' : 'warn');
   dispatchEvent(new Event('rafiq-downloads'));
   return { file, stored };

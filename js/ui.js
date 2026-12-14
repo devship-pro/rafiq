@@ -159,6 +159,7 @@ export function ring(frac, size = 120, stroke = 7, cls = '') {
 }
 
 export function downloadFile(name, text, type = 'application/json') {
+  if (window.phoneSave) return window.phoneSave(new File([text], name, { type }));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;

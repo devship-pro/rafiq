@@ -1,5 +1,5 @@
 import { preferences } from './preferences.js';
-import { tr } from './locale.js';
+import { tr, label } from './locale.js';
 import { init, state, onChange, isSaving } from './db.js';
 import { loadMeta } from './quran.js';
 import { settings, logDay } from './plan.js';
@@ -104,7 +104,7 @@ async function applyUpdate() {
 
 async function boot() {
   try {
-    await init();
+    await Promise.all([init(), window.phoneReady]);
     await loadMeta();
   } catch (e) {
     console.error(e);
@@ -125,11 +125,14 @@ async function boot() {
   import('./views/downloads.js').then((m) => m.mountMini());
   // optional sync between devices
   import('./sync.js').then((m) => m.startSync());
-  window.addEventListener('sync-stopped', () => toast(`${tr("حُذفت النسخة السحابية من جهاز آخر، فتوقفت المزامنة هنا. بياناتك باقية على هذا الجهاز")}.`, 'warn'));
+  window.addEventListener('sync-stopped', e => {
+    if (!document.querySelector('.sheet-back') && ['home','settings','onboarding'].includes(document.body.dataset.page)) route();
+    toast(e.detail === 'denied' ? label('توقف وصول هذا الجهاز. بياناتك المحلية محفوظة.','Device access ended. Your local data is saved.','Accès interrompu. Les données locales restent disponibles.') : `${tr("حُذفت النسخة السحابية من جهاز آخر، فتوقفت المزامنة هنا. بياناتك باقية على هذا الجهاز")}.`, 'warn');
+  });
   window.addEventListener('sync-applied', () => {
     // data arrived from another device: refresh the page unless the user is in the middle of something
     const name = location.hash.replace(/^#\/?/, '').split('/');
-    const busy = name[0] === 'session' || name[0] === 'onboarding' || name[0] === 'sync' || (name[0] === 'review' && name[1]) || document.querySelector('.sheet-back');
+    const busy = (name[0] === 'mushaf' && name[1]) || name[0] === 'session' || name[0] === 'onboarding' || name[0] === 'sync' || (name[0] === 'review' && name[1]) || document.querySelector('.sheet-back');
     if (!busy) route(); else if (name[0] !== 'sync') toast(tr("وصلت تحديثات من جهازك الآخر"));
   });
   // study time: counted only while a session or review is open and visible
@@ -158,7 +161,7 @@ async function checkReminder() {
   if (day && (day.sessions || day.reviews)) return;
   const { setKV } = await import('./db.js');
   setKV('remindedOn', today());
-  const reg = await navigator.serviceWorker?.getRegistration();
+  const reg = window.rafiqMobile ? null : await navigator.serviceWorker?.getRegistration();
   const body = `${tr("وردك من الحفظ والمراجعة بانتظارك. خطوة صغيرة اليوم تكفي")}.`;
   if (reg) reg.showNotification(tr("رفيق القرآن"), { body, icon: 'icons/icon-192.png', lang: 'ar', dir: 'rtl', tag: 'daily' });
   else new Notification(tr("رفيق القرآن"), { body, lang: 'ar', dir: 'rtl' });

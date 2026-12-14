@@ -24,7 +24,7 @@ export const state = { kv: {}, passages: new Map(), reviews: new Map(), notes: n
 // last-change time per kv key (ms); records carry their own _u. Used to merge between devices.
 export const kvU = {};
 // kv keys that belong to this device only: never exported, never synced, kept across imports
-export const LOCAL_KV = new Set(['schema', 'preImport', 'sync', 'syncState', 'device', 'remindedOn', 'lastExport', '_tomb', '_epoch']);
+export const LOCAL_KV = new Set(['syncPending', 'schema', 'preImport', 'sync', 'syncState', 'device', 'remindedOn', 'lastExport', '_tomb', '_epoch']);
 const listeners = new Set();
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export let rev = 0;
@@ -60,20 +60,26 @@ export async function init() {
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 }
 
-function tx(store, fn) {
+function tx(store, fn, changed = false) {
   pending++;
   return new Promise((res, rej) => {
-    const t = db.transaction(store, 'readwrite');
+    const queue = changed && state.kv.sync;
+    const t = db.transaction(queue && store !== 'kv' ? [store, 'kv'] : store, 'readwrite');
+    if (queue) {
+      const token = uid();
+      state.kv.syncPending = token;
+      t.objectStore('kv').put({ k: 'syncPending', v: token, u: Date.now() });
+    }
     fn(t.objectStore(store));
     t.oncomplete = () => { pending--; res(); };
     t.onerror = t.onabort = () => { pending--; rej(t.error); window.dispatchEvent(new CustomEvent('save-error')); };
   });
 }
 
-export function setKV(k, v) { const u = Date.now(); state.kv[k] = v; kvU[k] = u; emit('kv', k); return tx('kv', (s) => s.put({ k, v, u })); }
-export function delKV(k) { delete state.kv[k]; delete kvU[k]; emit('kv', k); if (!LOCAL_KV.has(k)) tomb('kv:' + k); return tx('kv', (s) => s.delete(k)); }
-export function put(store, obj) { obj._u = Date.now(); state[store].set(obj[KEYS[store]], obj); emit(store); return tx(store, (s) => s.put(obj)); }
-export function del(store, key) { state[store].delete(key); emit(store); tomb(store + ':' + key); return tx(store, (s) => s.delete(key)); }
+export function setKV(k, v) { const u = Date.now(); state.kv[k] = v; kvU[k] = u; emit('kv', k); return tx('kv', (s) => s.put({ k, v, u }), !LOCAL_KV.has(k)); }
+export function delKV(k) { delete state.kv[k]; delete kvU[k]; emit('kv', k); if (!LOCAL_KV.has(k)) tomb('kv:' + k); return tx('kv', (s) => s.delete(k), !LOCAL_KV.has(k)); }
+export function put(store, obj) { obj._u = Date.now(); state[store].set(obj[KEYS[store]], obj); emit(store); return tx(store, (s) => s.put(obj), true); }
+export function del(store, key) { state[store].delete(key); emit(store); tomb(store + ':' + key); return tx(store, (s) => s.delete(key), true); }
 // deletion markers, so a deletion on one device is not undone by another device's copy
 function tomb(key) { if (!state.kv.sync) return; setKV('_tomb', { ...(state.kv._tomb || {}), [key]: Date.now() }); }
 
@@ -98,7 +104,7 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 export function snapshot() {
   const kv = { ...state.kv };
-  for (const k of ['sync', 'syncState', 'device', '_tomb', '_epoch']) delete kv[k];
+  for (const k of ['syncPending', 'sync', 'syncState', 'device', '_tomb', '_epoch']) delete kv[k];
   const o = { app: 'rafiq-quran', schema: state.kv.schema || SCHEMA, exportedAt: new Date().toISOString(), kv };
   for (const s of STORES) if (s !== 'kv') o[s] = [...state[s].values()];
   return o;
@@ -117,8 +123,13 @@ export function validate(snap) {
 export async function replaceAll(snap, { keepLocal = true, epoch = false, kvTimes = null } = {}) {
   const now = Date.now(), times = {};
   snap = { ...snap, kv: { ...(snap.kv || {}) } };
-  if (keepLocal) for (const k of ['sync', 'syncState', 'device', '_epoch']) if (state.kv[k] !== undefined) snap.kv[k] = state.kv[k];
-  if (epoch) { snap.kv._epoch = Date.now(); delete snap.kv._tomb; }
+  if (keepLocal) {
+    for (const k of ['sync','syncState','syncPending','device','_epoch']) {
+      delete snap.kv[k];
+      if (state.kv[k] !== undefined) snap.kv[k] = state.kv[k];
+    }
+  }
+  if (epoch) { if (snap.kv.sync) snap.kv.syncPending = uid(); snap.kv._epoch = Date.now(); delete snap.kv._tomb; }
   await new Promise((res, rej) => {
     const t = db.transaction(STORES, 'readwrite');
     for (const s of STORES) {

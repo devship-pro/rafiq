@@ -129,7 +129,7 @@ main{padding:20px 16px calc(var(--nav) + var(--mini) + 26px);max-width:980px;wid
 input:not([type]),input[type=text],input[type=search],input[type=number],input[type=time],input[type=date],select,textarea{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--well);color:var(--ink);transition:border-color .2s,background .2s}
 input::placeholder,textarea::placeholder{color:var(--mut2);opacity:1}
 input:hover,select:hover,textarea:hover{border-color:rgba(var(--w),.28)}
-input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-color:transparent;background:var(--well)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-color:transparent;background-color:var(--well)}
 select{appearance:none;-webkit-appearance:none;padding-inline-start:14px;padding-inline-end:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c9cde0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center;cursor:pointer}
 select option,select optgroup{background:var(--bg2);color:var(--ink)}
 select option:checked{background:var(--sel);color:var(--sel-ink)}
@@ -350,7 +350,7 @@ input[type=checkbox]{accent-color:var(--gold)}
 .surah-pick input{width:18px;height:18px}
 .start-pick .item{padding:9px 12px;border-radius:10px}.start-pick .item[disabled]{opacity:.5;cursor:default}.start-pick .item[aria-current]{border-color:var(--sel-line);background:var(--sel)}
 
-.offline-pill{position:fixed;top:12px;inset-inline-start:12px;z-index:30;display:none}
+.offline-pill{display:none;margin-block-start:10px;margin-inline-start:max(16px,calc((100% - 980px)/2 + 16px))}
 html.offline .offline-pill{display:inline-flex}
 
 /* motion settings */
@@ -531,3 +531,17 @@ html.has-mini{--mini:66px}
 .loading svg{width:84px;height:84px}
 .loading i{width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--gold);animation:turn .9s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
+
+/* Account identity and sync health are independent. */
+.account-strip{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line2);font-size:.92rem;text-align:start}
+.account-strip[data-account=google]{background:var(--tealbg);border-color:rgba(var(--teal-c),.27)}
+.account-copy{min-width:0;flex:1 1 145px;overflow-wrap:anywhere}
+.account-copy strong{display:flex;gap:9px;align-items:center;font-weight:600}
+.account-copy i{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
+.account-copy bdi{display:block;width:fit-content;max-width:100%;font-size:.9em;color:var(--ink2)}
+.account-copy [data-cloud]{margin-top:3px}
+.account-copy .ic{vertical-align:middle}
+.welcome-panel .account-strip{max-width:420px;margin-inline:auto;text-align:center;position:relative}
+.welcome-panel .account-copy strong{justify-content:center}
+.welcome-panel .account-copy bdi{margin-inline:auto}
+.welcome-panel .account-strip[data-account=guest]{padding:0;background:none;border:none;color:var(--ink2)}

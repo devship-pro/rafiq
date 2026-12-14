@@ -9,7 +9,7 @@ http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(root, path.normalize(p));
-  if (!file.startsWith(root) || /[\\/](tools|\.claude)[\\/]/.test(file.slice(root.length))) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(root) || /[\\/](tools|backend|android|apple|node_modules|\.[^\\/]+)[\\/]/.test(file.slice(root.length))) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });

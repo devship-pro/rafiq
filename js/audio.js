@@ -25,6 +25,7 @@ export const RECITERS = {
 };
 export const reciterOf = (riwaya, id) => RECITERS[riwaya].find((r) => r.id === id) || RECITERS[riwaya][0];
 const url = (rid, s, n) => `https://everyayah.com/data/${rid}/${String(s).padStart(3, '0')}${String(n).padStart(3, '0')}.mp3`;
+const audioCache = async () => window.rafiqAudio || caches.open(AUDIO_CACHE);
 const AUDIO_CACHE = 'rafiq-audio-v1';
 
 async function filesFor(riwaya, rec, s, verses) {
@@ -42,7 +43,7 @@ async function filesFor(riwaya, rec, s, verses) {
 
 async function srcFor(u) {
   try {
-    const c = await caches.open(AUDIO_CACHE);
+    const c = await audioCache();
     const hit = await c.match(u);
     if (hit) return URL.createObjectURL(await hit.blob());
   } catch { /* no cache api */ }
@@ -74,7 +75,7 @@ const readKey = (key) => {
 /** a saved part of the recording that contains the range */
 async function savedSlice(rec, s, a1, a2) {
   try {
-    const c = await caches.open(AUDIO_CACHE);
+    const c = await audioCache();
     const fits = (await c.keys()).map((k) => readKey(k.url)).filter((x) => x && x.rec === rec && x.s === s && x.a1 <= a1 && x.a2 >= a2);
     const best = fits.sort((x, y) => x.a2 - x.a1 - (y.a2 - y.a1))[0];
     if (best) return { a1: best.a1, a2: best.a2, blob: await (await c.match(best.key)).blob() };
@@ -134,7 +135,7 @@ export function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
       const file = await toFile(it, blob);
       let stored = true;
       try {
-        const c = await caches.open(AUDIO_CACHE);
+        const c = await audioCache();
         await c.put(key, new Response(blob, { headers: { 'content-type': 'audio/mpeg', 'x-size': String(blob.size), 'x-sec': String(blob.size / f.bps), 'x-at': String(Date.now()) } }));
       } catch { stored = false; }
       return { file, stored };
@@ -153,7 +154,7 @@ async function toFile(it, blob) {
 /** every part saved on this device, in mushaf order */
 export async function listSaved() {
   try {
-    const c = await caches.open(AUDIO_CACHE), out = [];
+    const c = await audioCache(), out = [];
     for (const k of await c.keys()) {
       const it = readKey(k.url); if (!it) continue;
       const h = (await c.match(k)).headers;
@@ -165,15 +166,15 @@ export async function listSaved() {
   } catch { return []; }
 }
 export async function savedFile(key) {
-  const c = await caches.open(AUDIO_CACHE), r = await c.match(key);
+  const c = await audioCache(), r = await c.match(key);
   return r ? toFile(readKey(key), await r.blob()) : null;
 }
-export async function deleteSaved(key) { await (await caches.open(AUDIO_CACHE)).delete(key); }
+export async function deleteSaved(key) { await (await audioCache()).delete(key); }
 const verseList = (a1, a2) => Array.from({ length: a2 - a1 + 1 }, (_, i) => a1 + i);
 async function versesCached(riwaya, rec, s, verses) {
   if (rec.only) return false;
   try {
-    const c = await caches.open(AUDIO_CACHE);
+    const c = await audioCache();
     for (const n of (await filesFor(riwaya, rec, s, verses)).flatMap((i) => i.files)) if (!(await c.match(url(rec.id, s, n)))) return false;
     return true;
   } catch { return false; }

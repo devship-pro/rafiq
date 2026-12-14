@@ -1,5 +1,6 @@
+import { combineCounts } from './repetitions.js';
 import { tr } from './locale.js';
-// Optional sync between a person's devices through Cloud Firestore (REST API, no SDK).
+// Optional sync between a person's devices through Cloud Firestore (conditional REST commits and a lazy SDK listener).
 // Each person gets a random 32-character sync code; the code is the only key to their data.
 //
 // Cloud layout per code (all values are JSON strings, written with stable key order):
@@ -10,7 +11,7 @@ import { tr } from './locale.js';
 // day logs keep one counter set per device and add them up. A restored backup ("epoch") replaces the cloud copy.
 // Every commit is conditional on the main doc not having changed since it was read, so two devices never overwrite each other.
 
-import { state, kvU, LOCAL_KV, applyRemote, replaceAll, setKV, delKV, onChange, SCHEMA } from './db.js';
+import { state, kvU, LOCAL_KV, applyRemote, replaceAll, setKV, delKV, onChange, SCHEMA, snapshot } from './db.js';
 import { FIREBASE } from './sync-config.js';
 
 export const syncAvailable = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
@@ -20,7 +21,7 @@ export const CODE_RE = /^[a-z2-9]{32}$/;
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(32))].map((x) => ALPHA[x & 31]).join('');
 export const cleanCode = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const formatCode = (c) => (c.match(/.{1,4}/g) || []).join('-');
-export const pairLink = (c) => location.href.split('#')[0] + '#/sync/' + c;
+export const pairLink = (c) => (window.rafiqMobile ? 'https://devship-pro.github.io/rafiq/' : location.href.split('#')[0]) + '#/sync/' + c;
 const MAX_DOC = 950000;
 
 export const syncInfo = { state: 'off', at: 0, err: '', lastTry: 0 };
@@ -43,18 +44,32 @@ class SyncError extends Error { constructor(code) { super(code); this.code = cod
 
 // ---------- Firestore REST ----------
 const root = () => `projects/${FIREBASE.projectId}/databases/(default)/documents`;
-const docPath = (sid, d) => (d === 'main' ? `sync/${sid}` : d === 'notes' ? `sync/${sid}/x/notes` : `sync/${sid}/m/${d.slice(2)}`);
+const room = sid => state.kv.sync?.secure && state.kv.sync.id === sid
+  ? 'rooms/' + sid : 'sync/' + sid;
+const docPath = (sid, d) => room(sid) + (d === 'main' ? '' : d === 'notes' ? '/x/notes' : '/m/' + d.slice(2));
 const fullName = (sid, d) => `${root()}/${docPath(sid, d)}`;
-async function api(path, body) {
+async function api(path, body, uid) {
   let r;
   const url = `${FIREBASE.endpoint || 'https://firestore.googleapis.com'}/v1/${root()}${path}?key=${encodeURIComponent(FIREBASE.apiKey)}`;
-  try { r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  const headers = {};
+  if (uid || state.kv.sync?.secure) {
+    try { headers.Authorization = 'Bearer ' + await (await import('./access.js')).token(uid || state.kv.sync.googleUid); }
+    catch (e) { throw new SyncError(e.message === 'signed-out' || e.code === 'auth/user-token-expired' ? 'denied' : 'offline'); }
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const opts = body ? { method: 'POST', body: JSON.stringify(body) } : {};
+    if (body) headers['Content-Type'] = 'application/json';
+    r = await fetch(url, { ...opts, headers, signal: controller.signal, cache: 'no-store' });
+  }
   catch { throw new SyncError('offline'); }
+  finally { clearTimeout(timer); }
   if (r.status === 404 && !body) return null;
   const json = await r.json().catch(() => ({}));
   if (!r.ok) {
     const st = json?.error?.status || json?.[0]?.error?.status || '';
-    throw new SyncError(st === 'FAILED_PRECONDITION' || st === 'ABORTED' || st === 'ALREADY_EXISTS' || r.status === 409 ? 'conflict' : st === 'PERMISSION_DENIED' ? 'denied' : st === 'RESOURCE_EXHAUSTED' || r.status === 429 ? 'quota' : 'server');
+    throw new SyncError(st === 'FAILED_PRECONDITION' || st === 'ABORTED' || st === 'ALREADY_EXISTS' || r.status === 409 ? 'conflict' : st === 'PERMISSION_DENIED' || r.status === 401 ? 'denied' : st === 'RESOURCE_EXHAUSTED' || r.status === 429 ? 'quota' : 'server');
   }
   return json;
 }
@@ -67,6 +82,7 @@ async function fetchDocs(sid, docs) {
   if (!docs.length) return [];
   const byName = Object.fromEntries(docs.map((d) => [fullName(sid, d), d]));
   const res = await api(':batchGet', { documents: Object.keys(byName) });
+  if (!Array.isArray(res) || res.filter(x => x.found).length !== docs.length) throw new SyncError('conflict');
   return res.filter((x) => x.found).map((x) => ({ doc: byName[x.found.name], data: parseDoc(x.found).data }));
 }
 
@@ -109,11 +125,29 @@ export function mergeDay(a, b) {
  *  merge on their own, so repetitions done on the phone and on the computer are all kept */
 export function mergeSession(a, b, ua = 0, ub = 0) {
   const ma = a.mod || ua, mb = b.mod || ub;
-  const out = structuredClone(mb > ma ? b : a);
+  const out = structuredClone(mb > ma || (mb === ma && stable(b) > stable(a)) ? b : a);
   if (a.id !== b.id) return out;
   out.sec = Math.max(a.sec || 0, b.sec || 0);
   const pa = a.tri?.pr || {}, pb = b.tri?.pr || {};
   if (out.tri) { out.tri.pr = {}; for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) out.tri.pr[k] = { ...((pb[k]?.u || 0) > (pa[k]?.u || 0) ? pb[k] : pa[k] || pb[k]) }; }
+  if (a.memo?.v && b.memo?.v) {
+    for (const key of new Set([...Object.keys(a.memo.v), ...Object.keys(b.memo.v)])) {
+      const x = a.memo.v[key], y = b.memo.v[key];
+      const v = out.memo.v[key] ||= structuredClone(x || y);
+      if (!x || !y) continue;
+      if (x.resetAt !== y.resetAt) {
+        out.memo.v[key] = structuredClone((x.resetAt || 0) > (y.resetAt || 0) ? x : y);
+        continue;
+      }
+      combineCounts(v, x, y);
+      v.ok = !!(x.ok || y.ok);
+    }
+  }
+  if (out.tri && a.tri && b.tri) {
+    combineCounts(out.tri, a.tri, b.tri);
+    const attempts = [...(a.tri.attempts || []), ...(b.tri.attempts || [])];
+    out.tri.attempts = [...new Map(attempts.map(x => [stable(x), x])).values()].sort((x,y) => x.at.localeCompare(y.at));
+  }
   return out;
 }
 
@@ -149,8 +183,20 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
       if (stable(m) !== stable(state.kv[k])) { kv[k] = [m, Math.max(u, lu)]; n++; } else if (u > lu) kvU[k] = u;
       continue;
     }
+    if (k === 'bookmarks' && has && Array.isArray(v)) {
+      const id = x => [x.riwaya,x.s,x.a].join(':');
+      const entries = new Map();
+      for (const x of [...state.kv.bookmarks, ...v]) {
+        const key = id(x);
+        if ((tombs['bookmark:' + key] || 0) >= (Date.parse(x.at) || 1)) continue;
+        if (!entries.has(key) || entries.get(key).at < x.at) entries.set(key, x);
+      }
+      const merged = [...entries.values()].sort((a,b) => b.at.localeCompare(a.at) || id(a).localeCompare(id(b)));
+      if (stable(merged) !== stable(state.kv.bookmarks) || u > lu) { kv[k] = [merged, Math.max(lu,u)]; n++; }
+      continue;
+    }
     const val = k === 'settings' ? { ...v, ...pick(state.kv.settings, LOCAL_SETTINGS) } : v;
-    if (has && stable(val) === stable(state.kv[k])) continue;
+    if (has && stable(val) === stable(state.kv[k]) && u <= lu) continue;
     if (!has || u > lu || preferRemoteKV) { kv[k] = [val, u]; n++; }
   }
   for (const k of Object.keys(state.kv)) { const t = tombs['kv:' + k]; if (!LOCAL_KV.has(k) && !(k in kv) && t !== undefined && t >= kvTime(k, state.kv[k], kvU[k])) { kvDel.push(k); n++; } }
@@ -159,7 +205,19 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
       const t = tombs[s + ':' + r.id];
       if (t !== undefined && t >= (r._u || 0)) continue;
       const l = state[s].get(r.id);
-      if (l && ((r._u || 0) <= (l._u || 0) || stable(l) === stable(r))) continue;
+      if (l && stable(l) === stable(r)) continue;
+      const newer = !l || (r._u || 0) > (l._u || 0) || (r._u === l._u && stable(r) > stable(l));
+      if (s === 'notes' && l && r.text !== l.text) {
+        const base = state.kv.syncState?.notes?.[r.id];
+        if (base !== hash(stable(l)) && base !== hash(stable(r))) {
+          const copy = newer ? l : r;
+          const id = r.id + '-conflict-' + hash(stable(copy));
+          if (!state.notes.has(id) && !tombs['notes:' + id] && !p.notes.some(x => x.id === id)) {
+            (puts.notes ||= []).push({ ...copy, id, conflictOf: r.id }); n++;
+          }
+        }
+      }
+      if (!newer) continue;
       (puts[s] ||= []).push(r); n++;
     }
     for (const [id, l] of state[s]) { const t = tombs[s + ':' + id]; if (t !== undefined && t >= (l._u || 0) && !(puts[s] || []).some((r) => r.id === id)) { (dels[s] ||= []).push(id); n++; } }
@@ -168,7 +226,7 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
     const l = state.days.get(r.d), m = mergeDay(l, r);
     if (!l || stable(m) !== stable(l)) { (puts.days ||= []).push(m); n++; }
   }
-  if (stable(tombs) !== stable(state.kv._tomb || {})) kv._tomb = [tombs, Date.now()];
+  if (stable(tombs) !== stable(state.kv._tomb || {})) { kv._tomb = [tombs, Date.now()]; n++; }
   return { n, apply: () => applyRemote({ kv, kvDel, puts, dels }) };
 }
 
@@ -185,23 +243,37 @@ function toSnapshot(main, parts) {
 }
 
 // ---------- one sync round ----------
+const noteHashes = () => Object.fromEntries([...state.notes].map(([id,n]) => [id,hash(stable(n))]));
 let applied = false;
 async function once(sid, mode) {
   const ss = state.kv.syncState || { seen: {} };
+  const joining = state.kv.sync?.googleUid && state.kv.sync.joining;
   const remote = await getMain(sid);
+  if (state.kv.sync?.id !== sid) throw new SyncError('off');
+  if (!remote && (mode === 'replace' || mode === 'merge-first')) throw new SyncError('notfound');
   if (remote?.data?.deleted) throw new SyncError('deleted');
   if (remote && remote.v > SCHEMA) throw new SyncError('newer');
+  const verified = async keys => {
+    const parts = await fetchDocs(sid, keys);
+    if (parts.some(p => hash(stable(p.data)) !== remote.idx[p.doc])) throw new SyncError('conflict');
+    return parts;
+  };
   // linking a device: adopt the cloud's epoch so neither side mistakes the other for a restored backup
+  if (joining && remote) mode = 'merge-first';
   if (remote && mode === 'merge-first' && remote.ep !== (state.kv._epoch || 0)) await setKV('_epoch', remote.ep);
   const localEp = state.kv._epoch || 0;
 
   // the cloud holds a restored backup (or the user chose to take the cloud copy): replace this device's data
   if (remote && (mode === 'replace' || remote.ep > localEp)) {
-    const parts = await fetchDocs(sid, Object.keys(remote.idx));
+    const parts = await verified(Object.keys(remote.idx));
     const { snap, times } = toSnapshot(remote.data, parts);
+    if (state.kv.sync?.id !== sid) throw new SyncError('off');
+    const before = snapshot();
+    delete before.kv.preImport;
+    if (before.kv.profile?.onboarded || before.notes.length || before.passages.length) snap.kv.preImport = before;
     await replaceAll(snap, { kvTimes: times });
     await setKV('_epoch', remote.ep);
-    await setKV('syncState', { seen: { ...remote.idx, main: hash(stable(remote.data)) }, ut: remote.ut, at: Date.now() });
+    await setKV('syncState', { notes: noteHashes(), seen: { ...remote.idx, main: hash(stable(remote.data)) }, ut: remote.ut, at: Date.now() });
     applied = true;
     return;
   }
@@ -210,13 +282,15 @@ async function once(sid, mode) {
   let seen = {};
   if (!fresh) {
     const want = Object.keys(remote.idx).filter((d) => remote.idx[d] !== ss.seen?.[d]);
-    const parts = await fetchDocs(sid, want);
+    const parts = await verified(want);
+    if (state.kv.sync?.id !== sid) throw new SyncError('off');
     const m = mergeIn([remote.data, ...parts.map((p) => p.data)], { preferRemoteKV: mode === 'merge-first' });
     if (m.n) { await m.apply(); applied = true; }
     seen = { ...remote.idx, main: hash(stable(remote.data)) };
   }
 
   const b = buckets();
+  const notes = noteHashes();
   const content = Object.fromEntries(Object.entries(b).map(([d, c]) => [d, stable(c)]));
   const h = Object.fromEntries(Object.entries(content).map(([d, s]) => [d, hash(s)]));
   const docs = new Set([...Object.keys(h), ...Object.keys(remote?.idx || {})]);
@@ -229,14 +303,16 @@ async function once(sid, mode) {
     if (content[d].length > MAX_DOC) throw new SyncError('too-big');
     writes.push({ update: { name: fullName(sid, d), fields: { data: { stringValue: content[d] } } } });
   }
-  if (!writes.length && h.main === seen.main && !fresh) { await setKV('syncState', { seen, ut: remote.ut, at: Date.now() }); return; }
+  if (!writes.length && h.main === seen.main && !fresh) { await setKV('syncState', { notes, seen, ut: remote.ut, at: Date.now() }); return; }
   if (content.main.length > MAX_DOC) throw new SyncError('too-big');
   writes.push({
     update: { name: fullName(sid, 'main'), fields: { v: { integerValue: String(SCHEMA) }, ep: { integerValue: String(localEp) }, idx: { stringValue: stable(idx) }, data: { stringValue: content.main } } },
     currentDocument: remote ? { updateTime: remote.ut } : { exists: false },
   });
+  if (state.kv.sync?.id !== sid) throw new SyncError('off');
   const res = await api(':commit', { writes });
-  await setKV('syncState', { seen: { ...idx, main: h.main }, ut: res.writeResults?.at(-1)?.updateTime, at: Date.now() });
+  if (state.kv.sync?.id !== sid) throw new SyncError('off');
+  await setKV('syncState', { notes, seen: { ...idx, main: h.main }, ut: res.writeResults?.at(-1)?.updateTime, at: Date.now() });
 }
 
 let running = null, again = false;
@@ -245,28 +321,102 @@ async function run(mode) {
   if (!syncAvailable() || !cfg?.id) return status('off');
   syncInfo.lastTry = Date.now();
   if (!navigator.onLine) return status('offline', 'offline');
+  const pending = state.kv.syncPending;
   status('syncing');
   applied = false;
   try {
     for (let i = 0; ; i++) {
       try { await once(cfg.id, mode); break; }
-      catch (e) { if (e.code !== 'conflict' || i >= 3) throw e; mode = undefined; }
+      catch (e) { if (e.code !== 'conflict' || i >= 3) throw e; }
     }
-    status('ok');
+    if (state.kv.sync?.id !== cfg.id) return;
+    if (cfg.joining) await setKV('sync',{...cfg,joining:false});
+    if (pending && pending === state.kv.syncPending) await delKV('syncPending');
+    if (!state.kv.syncPending) window.RafiqPhone?.queueSync(false);
+    failures = 0;
+    clearTimeout(retryTimer);
+    status(state.kv.syncPending ? 'pending' : 'ok');
+    connect();
     if (applied) window.dispatchEvent(new CustomEvent('sync-applied'));
   } catch (e) {
-    if (e.code === 'deleted') { await disableSync(); window.dispatchEvent(new CustomEvent('sync-stopped')); return; }
-    console.warn('sync', e);
+    if (state.kv.sync?.id !== cfg.id) return;
+    if (e.code === 'deleted' || (cfg.secure && e.code === 'denied')) {
+      await disableSync();
+      window.dispatchEvent(new CustomEvent('sync-stopped',{detail:e.code}));
+      return;
+    }
+    if (!['too-big','denied','newer'].includes(e.code)) {
+      clearTimeout(retryTimer);
+      const delay = e.code === 'quota' ? 900000 : Math.min(120000, 2000 * 2 ** failures++);
+      retryTimer = setTimeout(() => { if (state.kv.sync?.id === cfg.id) syncNow(); }, delay + Math.random()*500);
+    }
     status(e.code === 'offline' ? 'offline' : 'error', e.code || 'server');
   }
 }
 export function syncNow(mode) {
-  if (running) { again = true; return running; }
+  if (running) { if (mode) return running.then(() => syncNow(mode)); again = true; return running; }
   running = run(mode).finally(() => { running = null; if (again) { again = false; syncNow(); } });
   return running;
 }
 
 // ---------- link management ----------
+// Use bounded REST calls for sign-in. An offline SDK write may otherwise wait indefinitely.
+async function googleRoom(uid) {
+  const path = '/profiles/' + encodeURIComponent(uid);
+  const profile = await api(path, null, uid);
+  if (profile) return profile.fields?.room?.stringValue;
+  const id = newCode();
+  const create = (path,fields) => ({currentDocument:{exists:false},update:{name:root()+path,fields}});
+  try {
+    await api(':commit',{writes:[
+      create('/owners/'+id,{uid:{stringValue:uid}}),
+      create(path,{room:{stringValue:id}})
+    ]},uid);
+    return id;
+  } catch(e) {
+    if (e.code !== 'conflict') throw e;
+    return (await api(path,null,uid))?.fields?.room?.stringValue;
+  }
+}
+export async function joinGoogle(account,onSync) {
+  const access = await import('./access.js');
+  const old = state.kv.sync;
+  if (old?.secure) throw Error('linked');
+  await access.token(account.googleUid);
+  const id = await googleRoom(account.googleUid);
+  onSync?.();
+  if (!CODE_RE.test(id)) throw Error('profile');
+  if (old) {
+    await syncNow();
+    if (state.kv.syncPending || syncInfo.state !== 'ok') throw Error('pending');
+  }
+  if (running) await running;
+  if (state.kv.sync !== old) throw Error('linked');
+  if (state.kv.profile?.onboarded || state.notes.size || state.passages.size) {
+    const before = snapshot();
+    delete before.kv.preImport;
+    await setKV('preImport',before);
+  }
+  if (old) await disableSync();
+  await setKV('syncState',{seen:{}});
+  await setKV('sync',{id,...account,secure:true,joining:true,since:Date.now()});
+  await syncNow();
+  if (!state.kv.sync) {
+    if (old) { await setKV('sync',old); await syncNow(); }
+    throw Error('denied');
+  }
+}
+export async function protectedSync(id, mode) {
+  if (!FIREBASE.protectedRooms || !CODE_RE.test(id) || state.kv.sync) throw Error('unavailable');
+  if (running) await running;
+  await setKV('syncState', { seen:{} });
+  await setKV('sync', {id,secure:true,since:Date.now()});
+  await syncNow(mode);
+  if (syncInfo.err || !state.kv.sync) {
+    await disableSync();
+    throw Error('pairing');
+  }
+}
 export async function enableSync() {
   await setKV('sync', { id: newCode(), since: Date.now() });
   await setKV('syncState', { seen: {} });
@@ -276,7 +426,7 @@ export async function enableSync() {
 /** link this device to an existing code. mode: 'merge' keeps both; 'replace' takes the cloud copy */
 export async function linkSync(code, mode = 'merge') {
   code = cleanCode(code);
-  if (!CODE_RE.test(code)) return 'invalid';
+  if (!CODE_RE.test(code) || state.kv.sync?.secure) return 'invalid';
   let remote;
   try { remote = await getMain(code); } catch (e) { return e.code || 'server'; }
   if (!remote || remote.data?.deleted) return 'notfound';
@@ -286,7 +436,12 @@ export async function linkSync(code, mode = 'merge') {
   return syncInfo.state === 'ok' ? null : syncInfo.err;
 }
 export async function disableSync() {
+  window.RafiqPhone?.queueSync(false);
+  const secureSession = state.kv.sync?.secure;
+  disconnect(); clearTimeout(debounceT); clearTimeout(retryTimer); firstDirty = 0; again = false;
+  await delKV('syncPending');
   await delKV('sync'); await delKV('syncState');
+  if (secureSession) await import('./access.js').then(m=>m.logout()).catch(()=>{});
   status('off');
 }
 export async function deleteCloud() {
@@ -294,30 +449,77 @@ export async function deleteCloud() {
   if (!sid) return;
   const remote = await getMain(sid);
   // keep a tiny marker so the other linked devices stop syncing instead of uploading everything again
-  if (remote) await api(':commit', { writes: [...Object.keys(remote.idx).map((d) => ({ delete: fullName(sid, d) })), { update: { name: fullName(sid, 'main'), fields: { v: { integerValue: String(SCHEMA) }, ep: { integerValue: '0' }, idx: { stringValue: '{}' }, data: { stringValue: '{"deleted":true}' } } } }] });
+  if (remote) await api(':commit', { writes: [...Object.keys(remote.idx).map((d) => ({ delete: fullName(sid, d) })), { currentDocument: {updateTime: remote.ut}, update: { name: fullName(sid, 'main'), fields: { v: { integerValue: String(SCHEMA) }, ep: { integerValue: '0' }, idx: { stringValue: '{}' }, data: { stringValue: '{"deleted":true}' } } } }] });
   await disableSync();
 }
 
-// ---------- scheduling: push after changes (batched), pull on open/focus and every few minutes ----------
-let debounceT, firstDirty = 0;
+
+// Subscribe only while visible. The listener signals changes. Conditional REST
+// commits remain the single writer, including when the live transport is down.
+let debounceT, retryTimer, failures = 0, firstDirty = 0, cancelWatch, watching, generation = 0;
+function disconnect() {
+  generation++;
+  cancelWatch?.();
+  cancelWatch = watching = null;
+}
+async function connect() {
+  const sid = state.kv.sync?.id;
+  if (window.rafiqWorkerOnly || !sid || watching === sid || document.hidden || !navigator.onLine || (FIREBASE.endpoint && !FIREBASE.liveTest)) return;
+  disconnect();
+  const ticket = generation;
+  watching = sid;
+  try {
+    if (state.kv.sync?.secure) await (await import('./access.js')).token(state.kv.sync.googleUid);
+    const { watch } = await import('./vendor/live.js');
+    if (ticket !== generation) return;
+    cancelWatch = watch(FIREBASE, room(sid), data => {
+      if (ticket !== generation || !data?.data) return;
+      const seen = state.kv.syncState?.seen || {};
+      const { main, ...index } = seen;
+      if (main !== hash(data.data) || stable(index) !== (data.idx || '{}')) syncNow();
+    }, error => {
+      if (ticket !== generation) return;
+      disconnect();
+      if (error.code === 'permission-denied' && state.kv.sync?.secure) syncNow();
+    });
+  } catch { if (ticket === generation) disconnect(); }
+}
 function schedule() {
+  if (!firstDirty) window.RafiqPhone?.queueSync(true);
   if (!firstDirty) firstDirty = Date.now();
   clearTimeout(debounceT);
-  debounceT = setTimeout(flush, Math.max(1000, Math.min(30000, firstDirty + 300000 - Date.now())));
+  if (!navigator.onLine) return status('offline','offline');
+  if (syncInfo.state !== 'syncing') status('pending');
+  debounceT = setTimeout(flush, Math.max(0, Math.min(1400, firstDirty + 3000 - Date.now())));
 }
-function flush() { clearTimeout(debounceT); firstDirty = 0; syncNow(); }
+function flush() {
+  clearTimeout(debounceT); firstDirty = 0;
+  if (state.kv.sync) syncNow();
+}
 export function startSync() {
   if (!syncAvailable()) return;
   onChange((store, keys) => {
-    if (!state.kv.sync) return;
-    if ([...keys].some((k) => (k.startsWith('kv:') ? !LOCAL_KV.has(k.slice(3)) : k !== 'remote'))) schedule();
+    if (!state.kv.sync) { disconnect(); return; }
+    if ([...keys].some(k => k.startsWith('kv:') ? !LOCAL_KV.has(k.slice(3)) : k !== 'remote')) schedule();
   });
-  document.addEventListener('visibilitychange', () => {
-    if (!state.kv.sync) return;
-    if (document.visibilityState === 'hidden') { if (firstDirty) flush(); }
-    else if (Date.now() - syncInfo.lastTry > 60000) syncNow();
-  });
-  window.addEventListener('online', () => { if (state.kv.sync) syncNow(); });
-  setInterval(() => { if (state.kv.sync && document.visibilityState === 'visible' && Date.now() - syncInfo.lastTry > 180000) syncNow(); }, 30000);
-  if (state.kv.sync) syncNow();
+  const resume = () => { if (state.kv.sync) { connect(); flush(); } };
+  const pause = () => {
+    disconnect();
+    // Session handlers persist their last action during the same event.
+    queueMicrotask(() => { if (firstDirty || state.kv.syncPending) flush(); });
+  };
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+  window.addEventListener('online', resume);
+  window.addEventListener('offline', () => { disconnect(); if (state.kv.sync) status('offline','offline'); });
+  setInterval(() => {
+    if (state.kv.sync && navigator.onLine && !document.hidden && Date.now() - syncInfo.lastTry > (watching ? 180000 : 30000)) resume();
+  }, 15000);
+  if (state.kv.sync && state.kv.syncPending) window.RafiqPhone?.queueSync(true);
+  window.rafiqFlush = async () => {
+    if (state.kv.sync && state.kv.syncPending) await (running || syncNow());
+    return !state.kv.syncPending;
+  };
+  resume();
 }

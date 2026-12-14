@@ -1,0 +1,12 @@
+html { overscroll-behavior-y: none; }
+button, a, label, select { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.sheet { overscroll-behavior: contain; }
+.sheet-x { min-width: 44px; min-height: 44px; }
+input, textarea { scroll-margin-block: 80px; }
+@media (max-width: 899px) {
+  .nav { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .nav a { min-width: 0; min-height: 48px; }
+  .nav a span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+  .nav a:active .ic { background-color: var(--sel); }
+  .btn:active, .choice:active { filter: brightness(.91); }
+}

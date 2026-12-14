@@ -1,0 +1,1 @@
+import{C as i,E as r,I as o,K as m,Q as n,S as p}from"./sync-FBROIUOX.js";import"./sync-O6WOJRX5.js";var a;function g(e,d,f,c){let s=r().find(t=>t.name==="rafiq")||i(e,"rafiq");return a||(a=m(s),p(a,e)),n(o(a,d),{includeMetadataChanges:!0},t=>{!t.metadata.fromCache&&!t.metadata.hasPendingWrites&&f(t.data())},c)}export{g as watch};

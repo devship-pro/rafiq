@@ -2,3 +2,8 @@ tools/raw/
 .claude/
 node_modules/
 *.log
+.env*
+.secret*
+.firebase/
+*.pem
+*service-account*.json

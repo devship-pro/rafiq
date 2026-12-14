@@ -1,4 +1,5 @@
-import { tr, locale } from '../locale.js';
+import { accountStatus } from './account-status.js';
+import { tr, locale, label } from '../locale.js';
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
@@ -23,6 +24,7 @@ export async function render(root, params) {
 
   root.innerHTML = `
   <div class="page-h"><div><h1>${tr("الإعدادات")}</h1><p>${tr("تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة")}.</p></div></div>
+  ${accountStatus('settings')}
   ${section('install', tr("التطبيق على جهازك"), 'phone', installSection())}
   ${section('method', tr("طريقة الحفظ"), 'layers', `
     <div class="stack" role="radiogroup" aria-label="${tr("طريقة الحفظ")}">${METHODS.map((m) => `<button class="choice" role="radio" aria-checked="${st.method === m.id}" data-method="${m.id}"><span class="dot"></span><span><b>${m.label} <span class="muted small">— ${m.short}</span></b><small>${m.desc}</small></span></button>`).join('')}</div>
@@ -76,7 +78,7 @@ export async function render(root, params) {
     <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} ${tr("تصدير نسخة احتياطية")}</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} ${tr("استعادة من ملف")}<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? `<button class="btn ghost" data-undoimport>${tr("التراجع عن آخر استعادة")}</button>` : ''}</div>
     <p class="tiny muted mt-s">${tr("النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن")}.</p>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-    <div class="row between wrap gap"><div><b style="font-weight:500">${tr("المصحف والتفسير دون اتصال")}</b><p class="tiny muted">${cachedCount >= 342 ? `${tr("محفوظ كاملاً على جهازك")}.` : `${tr("محفوظ")} ${num(cachedCount)} ${tr("من")} ${num(342)} ${tr("ملفاً. تُحفظ السور تلقائياً عند فتحها")}.`}</p></div><button class="btn sm ghost" data-offline ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} ${tr("نزّل الكل (نحو 7 م.ب)")}</button></div>
+    <div class="row between wrap gap"><div><b style="font-weight:500">${tr("المصحف والتفسير دون اتصال")}</b><p class="tiny muted">${cachedCount >= 342 ? `${tr("محفوظ كاملاً على جهازك")}.` : `${tr("محفوظ")} ${num(cachedCount)} ${tr("من")} ${num(342)} ${tr("ملفاً. تُحفظ السور تلقائياً عند فتحها")}.`}</p></div><button class="btn sm ghost" data-offline ${window.rafiqMobile ? "hidden" : ""} ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} ${tr("نزّل الكل (نحو 7 م.ب)")}</button></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
     <button class="btn danger sm" data-wipe>${icon('trash')} ${tr("حذف كل البيانات")}</button>`)}
   ${section('about', tr("المصادر وحدود التطبيق"), 'info', `
@@ -122,14 +124,25 @@ export async function render(root, params) {
     if (ds.rep) { const [k, d] = ds.rep.split(':'); return set({ reps: { ...st.reps, [k]: Math.max(1, Math.min(20, st.reps[k] + +d)) } }); }
     if (ds.resetint !== undefined) return set({ intervals: [...DEFAULT_INTERVALS] });
     if (ds.addprior !== undefined) return priorSheet();
-    if (ds.export !== undefined) { downloadFile(`rafiq-quran-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1)); await setKV('lastExport', new Date().toISOString()); toast(tr("صُدّرت النسخة الاحتياطية")); return; }
+    if (ds.export !== undefined) {
+      try {
+        const name = 'rafiq-quran-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        await downloadFile(name, JSON.stringify(snapshot(), null, 1));
+      } catch {
+        return toast(label('لم تُصدّر النسخة الاحتياطية', 'Backup was not exported.', 'La sauvegarde n’a pas été exportée.'), 'warn');
+      }
+      await setKV('lastExport', new Date().toISOString());
+      toast(tr("صُدّرت النسخة الاحتياطية"));
+      return;
+    }
     if (ds.undoimport !== undefined) {
-      if (!(await confirmSheet(tr("التراجع عن الاستعادة؟"), `${tr("ستعود بياناتك كما كانت قبل آخر استعادة من ملف")}.`, tr("أرجِع بياناتي السابقة")))) return;
+      if (!(await confirmSheet(tr("التراجع عن الاستعادة؟"), label('ستُستعاد النسخة السابقة على جميع الأجهزة المرتبطة.','The previous backup will replace data on all linked devices.','La sauvegarde précédente remplacera les données de tous les appareils associés.'), tr("أرجِع بياناتي السابقة")))) return;
       const prev = state.kv.preImport; await replaceAll(migrate(prev), { epoch: true }); applyPrefs(); toast(tr("استُعيدت بياناتك السابقة")); return render(root, []);
     }
     if (ds.offline !== undefined) return downloadAllData(b);
     if (ds.wipe !== undefined) {
       if (!(await confirmSheet(tr("حذف كل البيانات؟"), `${tr("سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً")}.${state.kv.sync ? ` ${tr("وتتوقف المزامنة على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي")}.` : ''}`, tr("احذف كل شيء"), true))) return;
+      if (state.kv.sync?.googleUid) await (await import('../sync.js')).disableSync();
       await wipe(); toast(tr("حُذفت البيانات")); go('#/onboarding');
     }
   };
@@ -279,6 +292,7 @@ async function convertProgress(from, to) {
 }
 
 async function dataCacheCount() {
+  if (window.rafiqMobile) return 342;
   try { const c = await caches.open('rafiq-data-v1'); return (await c.keys()).filter((r) => /\/data\/(hafs|warsh|tafsir)\//.test(r.url)).length; } catch { return 0; }
 }
 async function downloadAllData(btn) {

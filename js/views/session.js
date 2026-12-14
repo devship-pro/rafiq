@@ -1,3 +1,4 @@
+import { repeat } from '../repetitions.js';
 import { tr } from '../locale.js';
 // Guided memorisation session: one focused step at a time, auto-saved, resumable.
 import { openWorkshop, workshopButton } from '../workshop.js';
@@ -117,7 +118,17 @@ export async function render(root, params) {
   const dlLabel = () => (dlAt === null ? `${icon('download')} ${tr("نزّل المقطع MP")}3` : `${icon('download')} ${num(dlAt * 100)}${tr("٪")}`);
   let audioCached = await isPassageCached(S.riwaya, st.reciter[S.riwaya], S.s, S.a1, S.a2);
   // mod marks the user's last action; the study timer saves without it, so an idle open page never outranks another device
-  const save = (now, idle) => { clearTimeout(saveT); if (ended) return; if (!idle) S.mod = Date.now(); if (now) return setKV('activeSession', S); saveT = setTimeout(() => setKV('activeSession', S), 350); };
+  const save = (now, idle) => {
+    clearTimeout(saveT);
+    if (ended || state.kv.activeSession !== S) return;
+    if (!idle) S.mod = Date.now();
+    if (now) return setKV('activeSession', S);
+    saveT = setTimeout(() => {
+      if (!ended && state.kv.activeSession === S) setKV('activeSession', S);
+    }, 350);
+  };
+  const flushSession = () => { if (document.hidden) save(true, true); };
+  document.addEventListener('visibilitychange', flushSession);
   const vstate = (a) => (S.memo.v[a] ||= { look: 0, recall: 0, phase: 'look', shown: false, ok: false });
   const peek = new Set();
 
@@ -137,8 +148,8 @@ export async function render(root, params) {
       toast(tr("أُنهيت هذه الجلسة على جهازك الآخر")); go('#/home'); return;
     }
     if (cur === S) return;
-    const step = S.step;
-    S = cur; S.tri ||= freshTri(); S.tri.pr ||= {}; S.step = Math.min(step, LAST);
+    clearTimeout(saveT);
+    S = cur; S.tri ||= freshTri(); S.tri.pr ||= {}; S.step = Math.min(S.step, LAST);
     if (!/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '')) repaint();
   });
   const unsub = player.subscribe(() => paintPlayerState());
@@ -504,7 +515,7 @@ export async function render(root, params) {
   function playVerses(vs, full) {
     if (TRI && full) {
       // each completed pass over the page counts as one listening
-      const passed = () => { S.tri.listen++; S.listen.listened = true; save(true); toast(`${tr("اكتمل الاستماع")} ${num(S.tri.listen)} ${tr("من")} ${num(N.listen)}`); repaint(); };
+      const passed = () => { repeat(S.tri, 'listen', state.kv.device, 1); S.listen.listened = true; save(true); toast(`${tr("اكتمل الاستماع")} ${num(S.tri.listen)} ${tr("من")} ${num(N.listen)}`); repaint(); };
       return player.play({ riwaya: S.riwaya, reciter: st.reciter[S.riwaya], s: S.s, verses: vs, repeatEach: 1, repeatAll: Math.max(1, N.listen - S.tri.listen), rate: S.listen.rate, onLoop: passed, onEnd: passed });
     }
     const ls = !TRI && S.step === LISTEN_STEP;
@@ -646,13 +657,13 @@ export async function render(root, params) {
     if (ds.goto !== undefined) { S.step = +ds.goto; save(); paint(); return; }
     if (ds.step) { S.step = Math.max(0, Math.min(LAST, S.step + +ds.step)); save(); paint(); return; }
     // triple method
-    if (ds.triplus) { const k = ds.triplus; S.tri[k]++; if (k === 'listen') S.listen.listened = true; save(true); const total = N[k]; if (S.tri[k] === total) toast(k === 'read' ? `${tr("أتممت القراءة")} ${timesWord(total)}` : `${tr("أتممت الاستماع")} ${timesWord(total)}`, 'gold'); return repaint(); }
-    if (ds.triminus) { S.tri[ds.triminus] = Math.max(0, S.tri[ds.triminus] - 1); save(); return repaint(); }
+    if (ds.triplus) { const k = ds.triplus; repeat(S.tri, k, state.kv.device, 1); if (k === 'listen') S.listen.listened = true; save(true); const total = N[k]; if (S.tri[k] === total) toast(k === 'read' ? `${tr("أتممت القراءة")} ${timesWord(total)}` : `${tr("أتممت الاستماع")} ${timesWord(total)}`, 'gold'); return repaint(); }
+    if (ds.triminus) { repeat(S.tri, ds.triminus, state.kv.device, -1); save(); return repaint(); }
     if (ds.prayer) { S.tri.prCur = ds.prayer; S.tri.peek = []; save(); return repaint(); }
     if (ds.prplus !== undefined || ds.prminus !== undefined) {
       const cur = curPrayer(prayerProgress(S, N.prayer)), up = ds.prplus !== undefined;
       S.tri.prCur = cur.k;
-      S.tri.pr[cur.k] = { n: Math.max(0, Math.min(N.prayer, cur.n + (up ? 1 : -1))), u: Date.now() };
+      if (up ? cur.n < N.prayer : cur.n > 0) repeat(S.tri, 'pr:' + cur.k, state.kv.device, up ? 1 : -1);
       S.tri.peek = [];
       save(true);
       const pr = prayerProgress(S, N.prayer);
@@ -705,15 +716,15 @@ export async function render(root, params) {
     // step 4 memorisation
     if (!TRI && b.classList.contains('qw') && b.classList.contains('hid')) { const [a, i] = b.dataset.w.split(':').map(Number); if (S.step === 3) { peek.add(i); b.classList.remove('hid'); } else if (S.step === 5) { S.test.clozeRevealed.push(`${a}:${i}`); save(); repaint(); } return; }
     if (ds.goverse) { S.memo.cur = +ds.goverse; peek.clear(); save(); return repaint(); }
-    if (ds.look !== undefined) { const v = vstate(S.memo.cur); v.look++; save(); return repaint(); }
+    if (ds.look !== undefined) { const v = vstate(S.memo.cur); repeat(v, 'look', state.kv.device, 1); save(); return repaint(); }
     if (ds.hidelevel) { S.memo.hide = +ds.hidelevel; peek.clear(); save(); return repaint(); }
     if (ds.hide !== undefined) { const v = vstate(S.memo.cur); v.phase = 'recall'; v.shown = false; save(); return repaint(); }
     if (ds.hint !== undefined) { root.querySelector('[data-hinttext]').textContent = words(verses[S.memo.cur - 1].t)[0] + '…'; return; }
     if (ds.verify !== undefined) { vstate(S.memo.cur).shown = true; save(); return repaint(); }
     if (ds.recall !== undefined) {
       const v = vstate(S.memo.cur);
-      if (ds.recall === '1') { v.recall++; if (v.recall >= st.reps.recall) { v.ok = true; toast(tr("أحسنت، حُفظت الآية"), 'gold'); } else { v.shown = false; } }
-      else { v.recall = 0; v.phase = 'look'; v.shown = false; v.look = Math.max(0, st.reps.look - 2); toast(tr("اقرأها بالنظر مرتين ثم أعد المحاولة")); }
+      if (ds.recall === '1') { repeat(v, 'recall', state.kv.device, 1); if (v.recall >= st.reps.recall) { v.ok = true; toast(tr("أحسنت، حُفظت الآية"), 'gold'); } else { v.shown = false; } }
+      else { v.resetAt = Date.now(); delete v.counts; v.recall = 0; v.phase = 'look'; v.shown = false; v.look = Math.max(0, st.reps.look - 2); toast(tr("اقرأها بالنظر مرتين ثم أعد المحاولة")); }
       save(); return repaint();
     }
     if (ds.nextverse !== undefined) { S.memo.cur = Math.min(S.a2, S.memo.cur + 1); peek.clear(); save(); return repaint(); }
@@ -776,5 +787,9 @@ export async function render(root, params) {
   };
 
   paint();
-  return () => { clearInterval(timer); unsub(); unsubData(); player.stop(); if (!ended && state.kv.activeSession?.id === S.id) setKV('activeSession', S); };
+  return () => {
+    document.removeEventListener('visibilitychange', flushSession);
+    clearTimeout(saveT); clearInterval(timer); unsub(); unsubData(); player.stop();
+    if (!ended && state.kv.activeSession === S) setKV('activeSession', S);
+  };
 }

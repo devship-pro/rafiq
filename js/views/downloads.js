@@ -76,7 +76,7 @@ export async function render(root) {
     if (has('prev')) return library.prev();
     if (has('mode')) return library.setMode(ds.mode);
     if (has('rate')) return library.setRate(+ds.rate);
-    if (has('file')) { const f = await savedFile(list[+ds.file].key).catch(() => null); return f ? saveFile(f) : toast(tr("تعذّرت قراءة الملف"), 'warn'); }
+    if (has('file')) { const f = await savedFile(list[+ds.file].key).catch(() => null); if (f) { try { return await saveFile(f); } catch {} } return toast(tr("تعذّرت قراءة الملف"), 'warn'); }
     if (has('share')) {
       try { await navigator.share({ files: [await savedFile(list[+ds.share].key)] }); } catch (err) { if (err.name !== 'AbortError') toast(tr("تعذّرت المشاركة من هذا المتصفح"), 'warn'); }
       return;

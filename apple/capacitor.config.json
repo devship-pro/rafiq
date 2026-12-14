@@ -1,0 +1,7 @@
+{
+  "appId": "org.rafiq.quran",
+  "appName": "رفيق القرآن",
+  "webDir": "www",
+  "ios": { "contentInset": "always", "allowsLinkPreview": false },
+  "plugins": { "LocalNotifications": { "presentationOptions": ["alert", "sound"] } }
+}

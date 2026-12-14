@@ -1,5 +1,6 @@
 import { lattice, cartouche } from '../ornament.js';
-import { tr } from '../locale.js';
+import { accountStatus } from './account-status.js';
+import { tr, label } from '../locale.js';
 import { openWorkshop, workshopButton } from '../workshop.js';
 import { mapButton, openMap } from '../memory-map.js';
 import { state, setKV } from '../db.js';
@@ -25,6 +26,7 @@ const VERSES = ['﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا
 
 export async function render(root) {
   const st = settings();
+  const pos = state.kv.readPosition;
   const day = today();
   const [assign, dues] = [await todayAssignment(), dueReviews(day)];
   const s = stats();
@@ -51,7 +53,10 @@ export async function render(root) {
       <div class="row wrap gap-s mt-s">${pr.list.map((x) => `<span class="pill ${x.n >= pr.each ? 'teal' : ''}">${x.label} ${num(x.n)}/${num(pr.each)}</span>`).join('')}</div>
       <p class="small muted mt-s">${tr("سمّعتها")} ${num(pr.done)} ${tr("من")} ${num(pr.total)}. ${tr("تنتقل إلى ما بعدها عند إتمامها")}.</p>
       <div class="mt"><a class="btn primary big" href="#/session">${icon('repeat')} ${tr("سمّعها الآن")}</a></div>`;
-    if (active || assign.resume) return `<p class="kicker">${tr("جلسة لم تكتمل")}</p>${range}${meta}<div class="mt"><a class="btn primary big" href="#/session">${icon('play')} ${tr("أكمل الجلسة")}</a></div><p class="tiny muted mt-s">${tr("حُفظ تقدّمك تلقائياً")}.</p>`;
+    const progress = active?.method === 'triple' && active.tri
+      ? [tr('استمع') + ' ' + num(active.tri.listen), tr('اقرأ') + ' ' + num(active.tri.read), tr('سمّع') + ' ' + num(active.tri.attempts.length)].join(' · ')
+      : active ? label('الخطوة','Step','Étape') + ' ' + num(active.step + 1) + ' / 8' : '';
+    if (active || assign.resume) return `<p class="kicker">${tr("جلسة لم تكتمل")}</p>${range}${meta}${progress ? `<p class="small mt-s">${progress}</p>` : ''}<div class="mt"><a class="btn primary big" href="#/session">${icon('play')} ${tr("أكمل الجلسة")}</a></div><p class="tiny muted mt-s">${tr("حُفظ تقدّمك تلقائياً")}.</p>`;
     if (st.paused) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s">${tr("الحفظ الجديد متوقف مؤقتاً")}</h2><p class="muted small mt-s">${tr("تستمر المراجعات كالمعتاد. التالي حين تستأنف")}: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}.</p><div class="mt"><button class="btn teal" data-act="resume">${tr("استأنف الحفظ الجديد")}</button></div>`;
     if (doneToday) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s gold">${tr("أتممت حفظ اليوم، بارك الله فيك")}</h2><p class="muted small mt-s">${tr("التالي")}: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}. ${tr("الأفضل أن تبدأه غداً بعد تثبيت ما حفظت")}.</p><div class="row wrap gap mt"><a class="btn ghost" href="#/session">${tr("احفظ مقطعاً إضافياً")}</a></div>`;
     if (!isNewDay()) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s">${tr("اليوم للمراجعة والتثبيت")}</h2><p class="muted small mt-s">${state.kv.skipNewOn === day ? `${tr("اخترت أن يكون اليوم يوم تثبيت")}.` : `${tr("هذا ليس من أيام الحفظ الجديد في خطتك")}.`}</p>${range}<div class="row wrap gap mt"><a class="btn ghost" href="#/session">${tr("احفظ رغم ذلك")}</a></div>`;
@@ -62,6 +67,10 @@ export async function render(root) {
   <header class="hello">
     <div><h1>${greeting()}</h1><p class="dates">${gregorian()}${hijri() ? ' · ' + hijri() : ''}</p></div>
   </header>
+  ${accountStatus("home")}
+  <div class="row between wrap gap">
+    ${pos?.riwaya === st.riwaya && Number.isInteger(pos.s) && pos.s > 0 && pos.s <= 114 && Number.isInteger(pos.a) ? `<a class="chip mb" href="#/mushaf/${pos.s}/${pos.a}">${icon('book')} ${label('تابع التلاوة','Resume reading','Reprendre la lecture')} · ${esc(surahName(pos.s))} ${num(pos.a)}</a>` : ''}
+  </div>
 
   ${advices.map((a) => `<div class="notice ${a.tone === 'warn' ? 'warn' : a.tone === 'gold' ? 'gold' : ''} mb" data-adv="${esc(a.id)}">${icon(a.tone === 'gold' ? 'star' : a.tone === 'warn' ? 'info' : 'moon')}<div class="grow"><b style="font-weight:500">${esc(a.title)}</b><p class="small mt-s">${esc(a.text)}</p><div class="row wrap gap-s mt-s">${a.actions.map((x) => `<button class="btn sm teal" data-advact="${esc(x.id)}">${esc(x.label)}</button>`).join('')}<button class="btn sm ghost" data-dismiss="${esc(a.id)}">${tr("ليس الآن")}</button></div></div></div>`).join('')}
   <div class="grid two">
@@ -96,6 +105,7 @@ export async function render(root) {
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if ('workshop' in b.dataset) return openWorkshop({ ...assign, riwaya: st.riwaya }, assignedVerses);
+    if ('googleLogin' in b.dataset) return (await import('../account.js')).login();
     if ('pickstart' in b.dataset) return openStartPicker(() => render(root));
     if ('map' in b.dataset) return openMap({ ...assign, riwaya: st.riwaya }, assignedVerses);
     if (b.dataset.act === 'resume') { await saveSettings({ paused: false }); toast(tr("استُؤنف الحفظ الجديد")); return render(root); }

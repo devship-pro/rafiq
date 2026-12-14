@@ -12,7 +12,7 @@ let prompt = null; // the browser's install event, usable once
 const waiting = new Set();
 
 /** true when the page runs as the installed app, not in a browser tab */
-export const installed = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
+export const installed = () => !!window.rafiqMobile || navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
 
 const removeCards = () => document.querySelectorAll('[data-install-card]').forEach((x) => x.remove());
 

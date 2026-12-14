@@ -21,6 +21,7 @@ async function toggleBm(s, a) {
   const st = settings();
   const all = state.kv.bookmarks || [];
   const has = all.some((b) => b.riwaya === st.riwaya && b.s === s && b.a === a);
+  if (has && state.kv.sync) await setKV('_tomb', { ...state.kv._tomb, ['bookmark:' + [st.riwaya,s,a].join(':')]: Date.now() });
   await setKV('bookmarks', has ? all.filter((b) => !(b.riwaya === st.riwaya && b.s === s && b.a === a)) : [...all, { riwaya: st.riwaya, s, a, at: new Date().toISOString() }]);
   toast(has ? tr("أُزيلت العلامة") : tr("أُضيفت علامة"));
 }
@@ -57,7 +58,7 @@ export async function render(root, params) {
   root.innerHTML = `<div class="page-h"><div><h1>${tr("المصحف")}</h1><p>${RIWAYA[st.riwaya]} · ${tr("نص مجمع الملك فهد")}</p></div><a class="btn sm teal" href="#/downloads">${icon('headphones')} ${tr("تنزيلاتي")}</a></div>
     <div class="row gap wrap mb">
       <input type="search" class="grow" style="min-width:200px" placeholder="${tr("ابحث عن سورة بالاسم أو الرقم…")}" value="${esc(query)}" data-q aria-label="${tr("ابحث عن سورة")}">
-      <form class="row gap-s" data-goto style="flex:none"><select data-gs aria-label="${tr("السورة")}" style="width:150px">${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select><input type="number" min="1" value="1" data-ga aria-label="${tr("رقم الآية")}" style="width:80px"><button class="btn" type="submit">${tr("اذهب")}</button></form>
+      <form class="row gap-s" data-goto style="flex:0 1 auto;max-width:100%"><select data-gs aria-label="${tr("السورة")}" style="flex:0 1 150px;min-width:0">${meta.surahs.map((s) => `<option value="${s.n}">${s.n}. ${esc(surahName(s.n))}</option>`).join('')}</select><input type="number" min="1" value="1" data-ga aria-label="${tr("رقم الآية")}" style="width:80px"><button class="btn" type="submit">${tr("اذهب")}</button></form>
     </div>
     <div class="tabs" role="tablist">${[['surahs', tr("السور")], ['juz', tr("الأجزاء")], ['bm', tr("العلامات")]].map(([k, l]) => `<button role="tab" aria-selected="${listTab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
     <div data-list>${list()}</div>`;
@@ -231,5 +232,19 @@ async function reader(root, s, focusA) {
     if (v && !e.target.closest('.qw.hid')) verseSheet(+v.dataset.v);
   };
   root.onkeydown = (e) => { const v = e.target.closest?.('[data-v]'); if (v && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); verseSheet(+v.dataset.v); } };
-  return () => { unsub(); player.stop(); };
+  let timer;
+  let initial = true;
+  const savePosition = () => {
+    if (!root.isConnected || document.querySelector('.sheet-back')) return;
+    const verse = [...root.querySelectorAll('[data-v]')].find(el => el.getBoundingClientRect().bottom > innerHeight * .28);
+    const a = initial && focusA >= 1 && focusA <= verses.length ? focusA : Number(verse?.dataset.v || 1);
+    initial = false;
+    const old = state.kv.readPosition;
+    if (old?.s !== s || old.a !== a || old.riwaya !== st.riwaya)
+      setKV('readPosition', {riwaya: st.riwaya, s, a});
+  };
+  const moved = () => { clearTimeout(timer); timer = setTimeout(savePosition, 700); };
+  moved();
+  window.addEventListener('scroll', moved, {passive:true});
+  return () => { clearTimeout(timer); window.removeEventListener('scroll', moved); unsub(); player.stop(); };
 }

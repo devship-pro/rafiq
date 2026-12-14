@@ -1,4 +1,4 @@
-import { tr } from '../locale.js';
+import { tr, label } from '../locale.js';
 // Personal notebook (دفتر التدبر): private notes, clearly separate from authoritative tafsir.
 import { state, put, del, uid } from '../db.js';
 import { openWorkshop } from '../workshop.js';
@@ -43,6 +43,7 @@ export async function render(root) {
         <div class="row between gap"><div class="row wrap gap-s"><span class="pill teal">${CATS.find((c) => c.k === n.cat)?.label || tr("ملاحظة")}</span><a class="small" href="#/mushaf/${n.s}/${n.a1}">${esc(surahName(n.s))} ${n.a1 === n.a2 ? num(n.a1) : num(n.a1) + '–' + num(n.a2)}</a></div>
           <div class="row"><button class="icon-btn" data-edit="${n.id}" aria-label="${tr("تعديل")}">${icon('pen')}</button><button class="icon-btn" data-del="${n.id}" aria-label="${tr("حذف")}">${icon('trash')}</button></div></div>
         ${paired(n) ? `<button class="btn sm teal mt-s" data-compare="${esc(n.id)}">${icon('layers')} ${tr("قارِن مع")} ${esc(surahName(n.pair.s))} · ${num(n.pair.a)}</button>` : ''}
+        ${n.conflictOf ? '<p class="tiny warn">' + label('نسخة من تعديل متزامن','Copy from a simultaneous edit','Copie d’une modification simultanée') + '</p>' : ''}
         <div class="personal mt-s">${n.word ? `<p class="q" style="font-size:1.25rem;line-height:1.8">${esc(n.word)}</p>` : ''}<p style="white-space:pre-wrap">${esc(n.text)}</p></div>
         <p class="tiny muted mt-s">${dateLabel(n.createdAt.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </article>`).join('')}</div>`;
