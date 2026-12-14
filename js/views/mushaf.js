@@ -1,3 +1,4 @@
+import { checklist, toggleTask, mountTasks, editorHTML } from '../note-tasks.js';
 import { cartouche } from '../ornament.js';
 import { tr } from '../locale.js';
 // Quran explorer: surahs, juz, bookmarks, reader with tafsir, audio, notes and memorisation status.
@@ -125,12 +126,13 @@ async function reader(root, s, focusA) {
         <button class="btn sm ghost" data-bm>${icon('bookmark')} ${isBm(s, a) ? tr("أزل العلامة") : tr("علامة")}</button>
         <button class="btn sm ghost" data-note>${icon('pen')} ${tr("ملاحظة")}</button>
       </div>
-      ${notes.length ? `<h3 class="mt">${tr("ملاحظاتك")}</h3><div class="stack mt-s">${notes.map((n) => `<div class="personal small"><span class="tiny muted">${NOTE_CATS.find((c) => c[0] === n.cat)?.[1] || ''}</span><br>${n.word ? `<b class="q" style="font-size:1.1rem">${esc(n.word)}</b>: ` : ''}${esc(n.text).replace(/\n/g, '<br>')}</div>`).join('')}</div>` : ''}
+      ${notes.length ? `<h3 class="mt">${tr("ملاحظاتك")}</h3><div class="stack mt-s">${notes.map((n) => `<div class="personal small"><span class="tiny muted">${NOTE_CATS.find((c) => c[0] === n.cat)?.[1] || ''}</span><br>${n.word ? `<b class="q" style="font-size:1.1rem">${esc(n.word)}</b>: ` : ''}${esc(n.text).replace(/\n/g, '<br>')}${checklist(n)}</div>`).join('')}</div>` : ''}
       <h3 class="mt">${tr("الحفظ")}</h3>
       ${stc ? `<p class="small muted mt-s">${tr("هذه الآية ضمن محفوظك؛ تجدها في")} <a href="#/review">${tr("المراجعة")}</a>.</p>` : `<div class="row wrap gap-s mt-s"><button class="btn sm primary" data-memo>${icon('sparkle')} ${tr("احفظ من هنا الآن")}</button><button class="btn sm ghost" data-start>${tr("اجعلها بداية خطتي")}</button><button class="btn sm ghost" data-prior>${tr("أحفظها مسبقاً")}</button></div>`}`,
     {
       label: `${tr("الآية")} ` + a,
       onMount: async (el, close) => {
+        el.oninput=e=>{if(e.target.matches('[data-task]'))toggleTask(e.target);};
         el.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;
           if ('workshop' in b.dataset) { close(); return practice(a); }
@@ -161,19 +163,22 @@ async function reader(root, s, focusA) {
   function noteSheet(a) {
     sheet(`<h2 class="sheet-title">${tr("ملاحظة على")} ${esc(surahName(s))} ${num(a)}</h2>
       <div class="chips" role="radiogroup" aria-label="${tr("نوع الملاحظة")}">${NOTE_CATS.filter((c) => c[0] !== 'vocab').map(([k, l], i) => `<button class="chip" role="radio" aria-checked="${i === 0}" data-cat="${k}">${l}</button>`).join('')}</div>
-      <label class="field mt"><span>${tr("الملاحظة")}</span><textarea data-t autofocus></textarea></label>
+      <label class="field mt"><span>${tr("الملاحظة")}</span><textarea data-t autofocus dir="auto"></textarea></label>
+      ${editorHTML()}
       <div class="row end mt"><button class="btn primary" data-save>${tr("حفظ")}</button></div>`, {
       label: tr("ملاحظة"),
       onMount: (el, close) => {
+        const getTasks=mountTasks(el);
         let cat = 'meaning';
         el.onclick = async (e) => {
           const c = e.target.closest('[data-cat]');
           if (c) { cat = c.dataset.cat; el.querySelectorAll('[data-cat]').forEach((x) => x.setAttribute('aria-checked', x === c)); }
           if (e.target.closest('[data-save]')) {
             const text = el.querySelector('[data-t]').value.trim();
-            if (!text) return toast(tr("اكتب الملاحظة أولاً"));
+            const tasks=getTasks();
+            if (!text && !tasks.length) return toast(tr("اكتب الملاحظة أولاً"));
             const now = new Date().toISOString();
-            await put('notes', { id: uid(), riwaya: st.riwaya, s, a1: a, a2: a, cat, text, createdAt: now, updatedAt: now });
+            await put('notes', { id: uid(), riwaya: st.riwaya, s, a1: a, a2: a, cat, text, tasks, createdAt: now, updatedAt: now });
             close(); toast(tr("حُفظت في الدفتر")); paint();
           }
         };

@@ -201,3 +201,13 @@ Rafiq bundles minified Firebase JS SDK 13.5.0 (Google LLC) and jsQR 1.4.0 (jsQR 
    See the License for the specific language governing permissions and
    limitations under the License.
 
+
+On-device recitation checker
+Abdou/quran-asr-tiny, MIT, revision a291b33fd5a31cc4f212363ee1ba2d56d9710b49
+https://huggingface.co/Abdou/quran-asr-tiny
+License in data/recite/MODEL-LICENSE.txt. Kaldi feature extraction follows this model's published feature specification.
+ONNX Runtime Web 1.22.0, MIT, Microsoft Corporation
+https://github.com/microsoft/onnxruntime
+License in data/recite/ORT-LICENSE.txt
+
+Cairo Arabic variable font, The Cairo Project Authors, SIL Open Font License 1.1. See fonts/Cairo-OFL.txt.

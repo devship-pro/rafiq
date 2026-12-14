@@ -3,3 +3,5 @@
 *.png binary
 *.jar binary
 android/gradlew.bat text eol=crlf
+*.onnx binary
+*.wasm binary

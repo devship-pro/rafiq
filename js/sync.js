@@ -207,7 +207,7 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
       const l = state[s].get(r.id);
       if (l && stable(l) === stable(r)) continue;
       const newer = !l || (r._u || 0) > (l._u || 0) || (r._u === l._u && stable(r) > stable(l));
-      if (s === 'notes' && l && r.text !== l.text) {
+      if (s === 'notes' && l && (r.text !== l.text || stable(r.tasks || []) !== stable(l.tasks || []))) {
         const base = state.kv.syncState?.notes?.[r.id];
         if (base !== hash(stable(l)) && base !== hash(stable(r))) {
           const copy = newer ? l : r;
@@ -227,7 +227,18 @@ function mergeIn(parts, { preferRemoteKV = false } = {}) {
     if (!l || stable(m) !== stable(l)) { (puts.days ||= []).push(m); n++; }
   }
   if (stable(tombs) !== stable(state.kv._tomb || {})) { kv._tomb = [tombs, Date.now()]; n++; }
-  return { n, apply: () => applyRemote({ kv, kvDel, puts, dels }) };
+  // Keep remote timestamps and counters for conflict resolution without
+  // refreshing the screen for identical values or elapsed-time-only changes.
+  const visible = kvDel.length || Object.keys(dels).length ||
+    Object.keys(puts).some(k=>k!=='days') ||
+    (puts.days||[]).some(day=>['newAyat','reviews','sessions'].some(k=>
+      (day[k]||0)!==(state.days.get(day.d)?.[k]||0))) ||
+    Object.entries(kv).some(([k,[value]])=>{
+      if(k==='_tomb')return false;
+      const content=v=>k==='activeSession' && v ? omit(v,['sec','mod']) : v;
+      return stable(content(value))!==stable(content(state.kv[k]));
+    });
+  return { n, visible, apply: () => applyRemote({ kv, kvDel, puts, dels }) };
 }
 
 function toSnapshot(main, parts) {
@@ -285,7 +296,7 @@ async function once(sid, mode) {
     const parts = await verified(want);
     if (state.kv.sync?.id !== sid) throw new SyncError('off');
     const m = mergeIn([remote.data, ...parts.map((p) => p.data)], { preferRemoteKV: mode === 'merge-first' });
-    if (m.n) { await m.apply(); applied = true; }
+    if (m.n) { await m.apply(); if (m.visible) applied = true; }
     seen = { ...remote.idx, main: hash(stable(remote.data)) };
   }
 

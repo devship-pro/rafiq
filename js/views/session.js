@@ -1,5 +1,5 @@
 import { repeat } from '../repetitions.js';
-import { tr } from '../locale.js';
+import { tr, label } from '../locale.js';
 // Guided memorisation session: one focused step at a time, auto-saved, resumable.
 import { openWorkshop, workshopButton } from '../workshop.js';
 import { mapButton, openMap } from '../memory-map.js';
@@ -213,6 +213,7 @@ export async function render(root, params) {
       <section class="card step-card" aria-labelledby="step-h">
         <div class="step-head"><span class="n">${num(S.step + 1)}</span><div><h2 id="step-h" tabindex="-1">${STEPS_[S.step].t}</h2><p class="small muted">${STEPS_[S.step].d}</p></div></div>
         ${S.step === LAST ? '' : `<div class="study-tools mb">${mapButton(previous() || S, previous() ? prevVerses : verses, mapBlind())}${mapBlind()?'':workshopButton()}</div>`}
+        ${S.step===(TRI?3:5)?'<button class="btn teal mb" data-recite>'+icon('play')+' '+label('تسميع ترتيب الآيات','Verse order','Ordre des versets')+'</button>':''}
         <div data-body>${(TRI ? TBODY : BODY)[S.step]()}</div>
       </section>
       ${S.step < LAST ? `<div class="step-nav">
@@ -634,6 +635,7 @@ export async function render(root, params) {
     const b = e.target.closest('button, [data-goto], .qw');
     if (!b) return;
     const ds = b.dataset;
+    if ('recite' in ds) return (await import('../recite.js')).openRecite(S);
     if ('amount' in ds) return amountSheet();
     if ('workshop' in ds) {
       const focus = !TRI && S.step === 3 ? S.memo.cur : S.step === LISTEN_STEP ? player.cur?.a : S.a1;

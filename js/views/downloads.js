@@ -1,4 +1,6 @@
-import { tr } from '../locale.js';
+import { sheet } from '../ui.js';
+import { fold } from '../quran.js';
+import { tr, label as L } from '../locale.js';
 // The downloaded parts: play them in order or repeated, save the file again, share or delete.
 import { library } from '../library.js';
 import { listSaved, savedFile, deleteSaved } from '../audio.js';
@@ -12,44 +14,122 @@ const canShare = (() => { try { return !!navigator.canShare?.({ files: [new File
 
 export async function render(root) {
   let list = await listSaved(), dragging = false;
+  const fav=L('المفضلة','Favorites','Favoris'), all=L('الكل','All','Tout'), queue=L('قائمة الانتظار','Queue','File de lecture');
+  const playlists=L('قوائم التشغيل','Playlists','Listes de lecture');
+  const later=L('إضافة إلى الانتظار','Add to queue','Ajouter à la file'),next=L('تشغيل تالياً','Play next','Lire ensuite');
+  const sleep=L('مؤقت النوم','Sleep timer','Minuterie'),end=L('نهاية المقطع','End of track','Fin du titre');
+  const shuffle=L('تشغيل عشوائي','Shuffle','Aléatoire'),resume=L('تابع الاستماع','Resume','Reprendre');
+  const remove=L('إزالة','Remove','Retirer'), create=L('قائمة جديدة','New playlist','Nouvelle liste');
+  const search=L('ابحث بالسورة أو القارئ','Find a surah or reciter','Sourate ou récitateur');
+  const storage='rafiq-collections-v1';
+  let prefs;
+  try{prefs=JSON.parse(localStorage.getItem(storage));}catch{}
+  prefs ||= {stars:[],sets:[]};
+  let view='all',query='',visible=[],disposed=false;
+  const save=()=>{try{localStorage.setItem(storage,JSON.stringify(prefs));}catch{toast(L('تعذّر الحفظ','Could not save','Échec de l’enregistrement'));}};
+  const star=x=>prefs.stars.includes(x.key);
+  const button=(act,name,ic,pressed)=>`<button class="icon-btn" data-${act} title="${esc(name)}" aria-label="${esc(name)}" ${pressed===undefined?'':'aria-pressed="'+pressed+'"'}>${icon(ic)}</button>`;
   const nowHTML = () => {
-    const x = library.cur; if (!x) return '';
-    return `<section class="card now mb" aria-label="${tr("المشغّل")}">
-      <div class="center"><h2>${partName(x)}</h2><p class="small muted">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya]}</p></div>
-      <div class="now-line mt" dir="ltr"><span class="tiny muted" data-t>0:00</span><input type="range" min="0" max="1000" value="0" data-seek aria-label="${tr("موضع الاستماع")}"><span class="tiny muted" data-d>${clock(x.sec)}</span></div>
-      <div class="now-keys" dir="ltr"><button class="icon-btn" data-prev aria-label="${tr("المقطع السابق")}">${icon('prev')}</button><button class="play-btn" data-toggle></button><button class="icon-btn" data-next aria-label="${tr("المقطع التالي")}">${icon('next')}</button></div>
-      <p class="tiny muted center" data-err role="status"></p>
-      <div class="row wrap gap mt now-opts">
-        <div class="seg" role="group" aria-label="${tr("التكرار")}">${MODES.map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('')}</div>
-        <div class="seg" role="group" aria-label="${tr("سرعة التشغيل")}">${[0.75, 1, 1.25].map((r) => `<button data-rate="${r}">${r === 1 ? tr("عادية") : r < 1 ? tr("أبطأ") : tr("أسرع")}</button>`).join('')}</div>
-      </div></section>`;
+    const x=library.cur;
+    if(!x){
+      const saved=library.saved(list);
+      return saved?`<button class="btn teal mb deck-resume" data-resume>${icon('play')} ${resume} · ${partName(saved.queue[saved.i])} · ${clock(saved.time)}</button>`:'';
+    }
+    return `<section class="deck mb" aria-label="${tr('المشغّل')}">
+      <div class="row between gap"><div class="deck-art" aria-hidden="true"><span>${num(x.s)}</span></div>
+        <div class="grow"><p class="tiny">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya].split(' ')[0]}</p><h2>${partName(x)}</h2></div>
+        ${button('favorite',fav,'star',star(x))}</div>
+      <div class="now-line mt-s" dir="ltr"><span class="tiny" data-t>0:00</span><input type="range" min="0" max="1000" value="0" data-seek aria-label="${tr("موضع الاستماع")}"><span class="tiny" data-d>${clock(x.sec)}</span></div>
+      <div class="now-keys" dir="ltr">
+        ${button('shuffle',shuffle,'shuffle',!!library.original)}
+        ${button('prev',tr('المقطع السابق'),'prev')}
+        <button class="play-btn" data-toggle></button>
+        ${button('next',tr('المقطع التالي'),'next')}
+        <button class="icon-btn" data-repeat>${icon('repeat')}<small></small></button>
+      </div>
+      <div class="deck-tools" dir="ltr">
+        <button data-jump="-10">−10s</button><button data-speed aria-label="${tr('سرعة التشغيل')}"></button>
+        <button data-loop title="${L('تكرار جزء','Loop section','Boucle')}"></button>
+        <button data-sleep aria-label="${sleep}">${icon('moon')}<span></span></button>
+        <button data-jump="10">+10s</button>
+      </div>
+      <button class="deck-queue" data-view="queue">${icon('layers')} ${queue} <bdi data-index></bdi> <span data-up></span></button>
+      <p class="tiny center" data-err role="status"></p></section>`;
   };
-  function paint() {
-    const total = list.reduce((a, x) => a + x.bytes, 0);
-    root.innerHTML = `<div class="page-h"><div><h1>${tr("تنزيلاتي")}</h1><p>${list.length ? `${countWord(list.length, tr("مقطع واحد"), tr("مقطعان"), tr("مقاطع"), tr("مقطعاً"))} · ${fileSize(total)}` : tr("استمع إلى ما نزّلته دون اتصال")}</p></div><button class="btn primary" data-new>${icon('download')} ${tr("نزّل مقطعاً")}</button></div>
+  const currentSet=()=>prefs.sets.find(p=>p.id===view);
+  function tracks(){
+    const set=currentSet(), keys=new Map(list.map(x=>[x.key,x]));
+    const base=view==='queue'?library.queue:view==='fav'?list.filter(star):set?set.keys.map(k=>keys.get(k)).filter(Boolean):list;
+    return base.filter(x=>fold([x.s,surahName(x.s),x.rec.name,RIWAYA[x.riwaya]].join(' ')).includes(fold(query)));
+  }
+  function rows(){
+    visible=tracks();
+    const set=currentSet();
+    const tabs=[['all',all],['fav',fav],['queue',queue],...prefs.sets.map(p=>[p.id,p.name])];
+    root.querySelector('[data-tabs]').innerHTML=tabs.map(([id,name])=>`<button class="chip" data-view="${esc(id)}" aria-pressed="${view===id}">${esc(name)}</button>`).join('')+`<button class="chip" data-create>${icon('plus')} ${create}</button>`;
+    root.querySelector('[data-tracks]').innerHTML=`<div class="row between wrap gap-s mb mt-s">
+      <span class="tiny muted">${num(visible.length)} · ${clock(visible.reduce((sum,t)=>sum+t.sec,0))}</span>
+      ${set?button('rename',tr('تعديل'),'pen')+button('drop',tr('حذف'),'trash'):''}
+      ${visible.length?`<button class="btn sm teal" data-all>${icon('play')} ${tr('شغّل الكل')}</button>`:''}
+      </div><div class="list">${visible.map(x=>{
+        const i=list.findIndex(it=>it.key===x.key),k=view==='queue'?library.queue.indexOf(x):set?.keys.indexOf(x.key);
+        return `<div class="item dl-item" data-key="${esc(x.key)}">
+        <button class="dl-play" data-i="${i}"><span class="num-badge" data-ic>${icon('play')}</span><span class="grow"><b>${partName(x)}</b><span class="meta">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya].split(' ')[0]} · ${clock(x.sec)}</span></span></button>
+        ${button('fav="'+i+'"',fav,'star',star(x))}
+        <button class="icon-btn" data-more="${i}" aria-label="${L('خيارات','Options','Options')}">•••</button>
+        ${(set||view==='queue')&&!query?`<div class="deck-order row gap-s"><button data-move="-1" data-k="${k}" aria-label="${L('لأعلى','Up','Monter')}" ${k===0?'disabled':''}>↑</button><button data-move="1" data-k="${k}" aria-label="${L('لأسفل','Down','Descendre')}" ${k===visible.length-1?'disabled':''}>↓</button>${set||x.key!==library.cur?.key?`<button data-move="0" data-k="${k}">${remove}</button>`:''}</div>`:''}</div>`;
+      }).join('')||`<p class="muted center mt">${L('لا مقاطع هنا','No tracks here','Aucun titre ici')}</p>`}</div>`;
+    mark();
+  }
+  function paint(){
+    if(disposed)return;
+    const total=list.reduce((a,x)=>a+x.bytes,0);
+    root.innerHTML=`<div class="page-h"><div><h1>${tr('تنزيلاتي')}</h1><p>${list.length?num(list.length)+' · '+fileSize(total):tr('استمع إلى ما نزّلته دون اتصال')}</p></div><button class="btn primary" data-new>${icon('download')} ${tr('نزّل مقطعاً')}</button></div>
       <div data-now>${nowHTML()}</div>
-      ${list.length ? `<div class="row between gap mb"><h2>${tr("المقاطع")}</h2><button class="btn sm teal" data-all>${icon('play')} ${tr("شغّل الكل")}</button></div>
-      <div class="list">${list.map((x, i) => `<div class="item dl-item" data-key="${esc(x.key)}"><button class="dl-play" data-i="${i}"><span class="num-badge" data-ic>${icon('play')}</span><span class="grow"><b>${partName(x)}</b><span class="meta">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya].split(' ')[0]}${x.sec ? ` · ${clock(x.sec)}` : ''}${x.bytes ? ` · ${fileSize(x.bytes)}` : ''}</span></span></button>
-        ${canShare ? `<button class="icon-btn" data-share="${i}" aria-label="${tr("شارك الملف")}">${icon('share')}</button>` : ''}<button class="icon-btn" data-file="${i}" aria-label="${tr("احفظ ملف MP3 على الجهاز")}">${icon('download')}</button><button class="icon-btn" data-del="${i}" aria-label="${tr("احذف من التطبيق")}">${icon('trash')}</button></div>`).join('')}</div>
-      <p class="small muted mt">${tr("يستمر التشغيل عند إطفاء الشاشة أو الانتقال إلى تطبيق آخر، وتتحكم به من شاشة القفل")}.</p>`
-        : `<div class="card empty">${icon('headphones')}<h2>${tr("لا تنزيلات بعد")}</h2><p class="muted mt-s">${tr("نزّل سورة كاملة أو الآيات التي تريدها، ثم استمع إليها هنا ولو كانت الشاشة مطفأة")}.</p></div>`}`;
+      ${list.length?`<input type="search" data-query placeholder="${search}" aria-label="${search}" value="${esc(query)}">
+        <div class="chips mt-s" data-tabs></div><div data-tracks></div>`:
+        `<div class="card empty">${icon('headphones')}<h2>${tr("لا تنزيلات بعد")}</h2><p class="muted mt-s">${tr('نزّل سورة كاملة أو الآيات التي تريدها، ثم استمع إليها هنا ولو كانت الشاشة مطفأة')}.</p></div>`}`;
+    if(list.length)rows();
+    shown=library.cur?.key;
     live();
   }
+  function mark(){
+    for(const it of root.querySelectorAll('[data-key]')){
+      const me=it.dataset.key===library.cur?.key;
+      it.classList.toggle('on',me);
+      it.querySelector('[data-ic]').innerHTML=icon(me&&['playing','loading'].includes(library.state)?'pause':'play');
+    }
+  }
   let shown;
-  function live() {
-    const x = library.cur, on = library.state === 'playing' || library.state === 'loading';
-    if (shown !== x?.key) { shown = x?.key; root.querySelector('[data-now]').innerHTML = nowHTML(); }
-    for (const it of root.querySelectorAll('[data-key]')) { const me = it.dataset.key === x?.key; it.classList.toggle('on', me); it.querySelector('[data-ic]').innerHTML = icon(me && on ? 'pause' : 'play'); }
-    if (!x) return;
-    const t = root.querySelector('[data-toggle]');
-    t.innerHTML = icon(on ? 'pause' : 'play'); t.setAttribute('aria-label', on ? tr("إيقاف مؤقت") : tr("تشغيل"));
-    root.querySelector('[data-err]').textContent = library.state === 'error' ? `${tr("تعذّر تشغيل هذا المقطع. احذفه ثم نزّله من جديد")}.` : '';
-    root.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === library.mode));
-    root.querySelectorAll('[data-rate]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.rate === library.rate));
+  function live(){
+    if(disposed)return;
+    const x=library.cur,on=['playing','loading'].includes(library.state),q=s=>root.querySelector(s);
+    if(shown!==x?.key){dragging=false;shown=x?.key;q('[data-now]').innerHTML=nowHTML();}
+    if(view==='queue'&&list.length)rows();else mark();
+    if(!x)return;
+    const t=q('[data-toggle]');
+    t.innerHTML=icon(on?'pause':'play');
+    t.setAttribute('aria-label',on?tr('إيقاف مؤقت'):tr('تشغيل'));
+    q('[data-err]').textContent=library.state==='error'?tr('تعذّر تشغيل هذا المقطع. احذفه ثم نزّله من جديد'):'';
+    q('[data-speed]').textContent=library.rate+'×';
+    q('[data-shuffle]').setAttribute('aria-pressed',!!library.original);
+    const rep=q('[data-repeat]');
+    rep.setAttribute('aria-pressed',library.mode!=='next');
+    rep.title=MODES.find(([k])=>k===library.mode)[1];rep.setAttribute('aria-label',rep.title);
+    rep.querySelector('small').textContent=library.mode==='one'?'1':'';
+    q('[data-loop]').textContent=['A–B','B','A↔B'][library.loop.length];
+    q('[data-loop]').setAttribute('aria-pressed',!!library.loop.length);
+    q('[data-sleep]').setAttribute('aria-pressed',!!library.sleep);
+    q('[data-index]').textContent=(library.i+1)+' / '+library.queue.length;
+    const up=library.queue[library.i+1]||(library.mode==='all'?library.queue[0]:null);
+    q('[data-up]').textContent=library.mode==='one'?rep.title:up?surahName(up.s)+' · '+(up.a1===up.a2?up.a1:up.a1+'–'+up.a2):'';
     time();
   }
+
   function time() {
     const s = root.querySelector('[data-seek]'); if (!s) return;
+    const countdown=root.querySelector('[data-sleep] span');
+    countdown.textContent=library.sleep===-1?'1':library.sleep>0?clock(Math.max(0,(library.sleep-Date.now())/1000)):'';
     const el = library.el, d = isFinite(el.duration) && el.duration > 0 ? el.duration : library.cur?.sec || 0;
     root.querySelector('[data-d]').textContent = clock(d);
     if (dragging || !d) return;
@@ -57,20 +137,115 @@ export async function render(root) {
     s.value = (el.currentTime / d) * 1000;
     s.setAttribute('aria-valuetext', clock(el.currentTime));
   }
+  const tick=setInterval(()=>{if(library.sleep)time();},1000);
   const reload = async () => { list = await listSaved(); shown = undefined; if (root.isConnected) paint(); };
   paint();
   const unsub = library.subscribe(live);
   library.el.addEventListener('timeupdate', time);
   addEventListener('rafiq-downloads', reload);
 
-  root.oninput = (e) => { if (e.target.dataset.seek !== undefined) { dragging = true; root.querySelector('[data-t]').textContent = clock((e.target.value / 1000) * (library.el.duration || 0)); } };
+  root.oninput = (e) => { if(e.target.matches('[data-query]')){query=e.target.value;rows();return;} if (e.target.dataset.seek !== undefined) { dragging = true; root.querySelector('[data-t]').textContent = clock((e.target.value / 1000) * (library.el.duration || 0)); } };
   root.onchange = (e) => { if (e.target.dataset.seek !== undefined) { dragging = false; library.seek((e.target.value / 1000) * (library.el.duration || 0)); } };
-  root.onclick = async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    const ds = b.dataset, has = (k) => ds[k] !== undefined;
-    if (has('new')) return openDownload();
-    if (has('all')) return library.play(list, 0);
-    if (has('i')) { const x = list[+ds.i]; return x.key === library.cur?.key ? library.toggle() : library.play(list, +ds.i); }
+  function nameSheet(set,track){
+    const title=set?tr('تعديل'):create;
+    sheet(`<h2 class="sheet-title">${title}</h2><input type="text" dir="auto" maxlength="48" autofocus aria-label="${playlists}" value="${esc(set?.name)}"><button class="btn primary mt" data-ok>${tr('حفظ')}</button>`,{
+      label:title,onMount(el,close){
+        const input=el.querySelector('input');
+        el.querySelector('[data-ok]').onclick=()=>{
+          const name=input.value.trim();
+          if(!name)return input.focus();
+          if(set)set.name=name;
+          else{
+            const id='p'+Date.now();
+            prefs.sets.push({id,name,keys:track?[track.key]:[]});
+            view=id;query='';
+          }
+          save();close();paint();
+        };
+        input.onkeydown=e=>{if(e.key==='Enter')el.querySelector('[data-ok]').click();};
+      }
+    });
+  }
+  function options(title,items){
+    sheet(`<h2 class="sheet-title">${title}</h2><div class="stack">${items.map(([name],i)=>`<button class="btn ghost" data-opt="${i}">${esc(name)}</button>`).join('')}</div>`,{
+      label:playlists,onMount(el,close){el.onclick=e=>{
+        const b=e.target.closest('[data-opt]');if(!b)return;
+        close();items[+b.dataset.opt][1]();
+      };}
+    });
+  }
+  function menu(i){
+    const x=list[i];
+    options(partName(x)+' · '+fileSize(x.bytes),[
+      ...(x.key!==library.cur?.key?[[next,()=>library.enqueue(x,true)],[later,()=>library.enqueue(x)]]:[]),
+      ...prefs.sets.map(p=>[ (p.keys.includes(x.key)?'− ':'+ ')+p.name,()=>{
+        p.keys=p.keys.includes(x.key)?p.keys.filter(k=>k!==x.key):[...p.keys,x.key];save();rows();
+      }]),
+      ['+ '+create,()=>nameSheet(null,x)],
+      [tr('احفظ ملف MP3 على الجهاز'),()=>act({file:i})],
+      ...(canShare?[[tr('شارك الملف'),()=>act({share:i})]]:[]),
+      [tr('احذف من التطبيق'),()=>act({del:i})]
+    ]);
+  }
+  root.onclick=e=>{
+    const b=e.target.closest('button');if(b)return act(b.dataset);
+  };
+  async function act(ds){
+    const has=k=>ds[k]!==undefined;
+    if(has('new'))return openDownload();
+    if(has('view')){
+      view=ds.view;query='';root.querySelector('[data-query]').value='';rows();
+      if(view==='queue')root.querySelector('[data-tabs]').scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(has('resume')){
+      const saved=library.saved(list);
+      if(saved)return library.play(saved.queue,saved.i,saved.time);
+    }
+    if(has('more'))return menu(+ds.more);
+    if(has('create'))return nameSheet();
+    if(has('rename'))return nameSheet(currentSet());
+    if(has('drop')){
+      const set=currentSet();
+      if(await confirmSheet(L('حذف القائمة؟','Delete playlist?','Supprimer la liste ?'),L('ستبقى المقاطع في التنزيلات.','Your downloads will stay.','Vos fichiers seront conservés.'),tr('حذف'),true)){
+        prefs.sets=prefs.sets.filter(p=>p!==set);view='all';save();rows();
+      }
+      return;
+    }
+    if(has('move')){
+      const set=currentSet(),k=+ds.k,d=+ds.move;
+      if(!set)return library.move(k,d);
+      const [key]=set.keys.splice(k,1);
+      if(d)set.keys.splice(k+d,0,key);
+      save();rows();return;
+    }
+    if(has('favorite')||has('fav')){
+      const x=has('fav')?list[+ds.fav]:library.cur;
+      prefs.stars=star(x)?prefs.stars.filter(k=>k!==x.key):[...prefs.stars,x.key];
+      save();rows();
+      if(library.cur)root.querySelector('[data-favorite]').setAttribute('aria-pressed',star(library.cur));
+      return;
+    }
+    if(has('all'))return library.play(visible);
+    if(has('i')){
+      const x=list[+ds.i];
+      if(x.key===library.cur?.key)return library.toggle();
+      return view==='queue'?library.jump(library.queue.indexOf(x)):library.play(visible,visible.indexOf(x));
+    }
+    if(has('shuffle'))return library.shuffle();
+    if(has('repeat')){
+      const [k,l]=MODES[(MODES.findIndex(([m])=>m===library.mode)+1)%MODES.length];
+      library.setMode(k);toast(l);return;
+    }
+    if(has('loop')){
+      library.segment();
+      if(library.loop.length===1)toast(L('اضغط B عند نهاية الجزء','Tap B at the end of the section','Touchez B à la fin du passage'));
+      return;
+    }
+    if(has('jump'))return library.seek(library.el.currentTime+Number(ds.jump));
+    if(has('speed'))return options(tr('سرعة التشغيل'),[.5,.75,1,1.25,1.5,1.75,2].map(r=>[(r===library.rate?'✓ ':'')+r+'×',()=>library.setRate(r)]));
+    if(has('sleep'))return options(sleep,[0,-1,5,10,15,30,45,60,90].map(m=>[m===-1?end:m===0?L('إيقاف المؤقت','Off','Désactiver'):num(m)+' '+L('دقيقة','min','min'),()=>library.setSleep(m)]));
+
     if (has('toggle')) return library.toggle();
     if (has('next')) return library.next();
     if (has('prev')) return library.prev();
@@ -84,10 +259,12 @@ export async function render(root) {
     if (has('del')) {
       const x = list[+ds.del];
       if (!(await confirmSheet(tr("حذف المقطع؟"), `${tr("سورة")} ${surahName(x.s)} (${x.a1 === x.a2 ? x.a1 : `${x.a1}–${x.a2}`}): ${tr("يُحذف من التطبيق فقط. ملف MP3 الذي حفظته على جهازك يبقى، ولا يتأثر حفظك")}.`, tr("احذف"), true))) return;
-      await deleteSaved(x.key); await library.refresh(); reload();
+      await deleteSaved(x.key);
+      prefs.stars=prefs.stars.filter(k=>k!==x.key);
+      prefs.sets.forEach(p=>p.keys=p.keys.filter(k=>k!==x.key));save(); await library.refresh(); reload();
     }
   };
-  return () => { unsub(); library.el.removeEventListener('timeupdate', time); removeEventListener('rafiq-downloads', reload); };
+  return () => { disposed=true;clearInterval(tick);unsub(); library.el.removeEventListener('timeupdate', time); removeEventListener('rafiq-downloads', reload); };
 }
 
 /** the small player under every other page */
@@ -100,9 +277,9 @@ export function mountMini() {
     bar.hidden = hide; document.documentElement.classList.toggle('has-mini', !hide);
     if (hide) return;
     const on = library.state === 'playing' || library.state === 'loading';
-    bar.innerHTML = `<button class="icon-btn on" data-t aria-label="${on ? tr("إيقاف مؤقت") : tr("تشغيل")}">${icon(on ? 'pause' : 'play')}</button><a class="grow" href="#/downloads"><b>${partName(x)}</b><span class="tiny muted">${esc(x.rec.name.split(' — ')[0])}</span></a><button class="icon-btn" data-x aria-label="${tr("أغلق المشغّل")}">${icon('x')}</button>`;
+    bar.innerHTML = `<button class="icon-btn on" data-t aria-label="${on ? tr("إيقاف مؤقت") : tr("تشغيل")}">${icon(on ? 'pause' : 'play')}</button><a class="grow" href="#/downloads"><b>${partName(x)}</b><span class="tiny muted">${esc(x.rec.name.split(' — ')[0])}</span></a><button class="icon-btn" data-next-mini aria-label="${tr("المقطع التالي")}">${icon("next")}</button><button class="icon-btn" data-x aria-label="${tr("أغلق المشغّل")}">${icon('x')}</button>`;
   };
-  bar.onclick = (e) => { if (e.target.closest('[data-t]')) library.toggle(); else if (e.target.closest('[data-x]')) library.close(); };
+  bar.onclick = (e) => { if(e.target.closest('[data-next-mini]'))library.next();else if (e.target.closest('[data-t]')) library.toggle(); else if (e.target.closest('[data-x]')) library.close(); };
   library.subscribe(paint);
   addEventListener('hashchange', paint);
 }

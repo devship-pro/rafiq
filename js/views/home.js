@@ -69,6 +69,8 @@ export async function render(root) {
   </header>
   ${accountStatus("home")}
   <div class="row between wrap gap">
+    <a class="chip mb" href="#/downloads">${icon('headphones')} ${tr('تنزيلاتي')}</a>
+    <button class="chip mb" data-recite>${icon('play')} ${label('تسميع ترتيب الآيات','Verse order','Ordre des versets')}</button>
     ${pos?.riwaya === st.riwaya && Number.isInteger(pos.s) && pos.s > 0 && pos.s <= 114 && Number.isInteger(pos.a) ? `<a class="chip mb" href="#/mushaf/${pos.s}/${pos.a}">${icon('book')} ${label('تابع التلاوة','Resume reading','Reprendre la lecture')} · ${esc(surahName(pos.s))} ${num(pos.a)}</a>` : ''}
   </div>
 
@@ -104,6 +106,7 @@ export async function render(root) {
 
   root.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if ('recite' in b.dataset) return (await import('../recite.js')).openRecite({...assign,riwaya:st.riwaya});
     if ('workshop' in b.dataset) return openWorkshop({ ...assign, riwaya: st.riwaya }, assignedVerses);
     if ('googleLogin' in b.dataset) return (await import('../account.js')).login();
     if ('pickstart' in b.dataset) return openStartPicker(() => render(root));

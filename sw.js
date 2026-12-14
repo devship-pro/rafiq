@@ -3,9 +3,9 @@
 // An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
 // FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
 /*stamp*/
-const VERSION = '719a3f397e75';
+const VERSION = '70604a13131b';
 const FILES = {
-  'css/app.css': '76c8c31a7fa6',
+  'css/app.css': '03be3b9051b5',
   'css/theme.css': 'f5eee555ffee',
   'data/hafs/001.json': '3ac68161ef04',
   'data/meta.json': 'afdeb71fcd14',
@@ -13,7 +13,9 @@ const FILES = {
   'data/pairs-warsh.json': '32d81b8b1626',
   'data/tafsir/001.json': 'cd2d02c7e3bf',
   'data/warsh/001.json': '7763a5398f89',
+  'fonts/Cairo-OFL.txt': 'ce39edb04b69',
   'fonts/amiri-400.woff2': '22e632534a88',
+  'fonts/cairo-ar.woff2': '7f98a17279a7',
   'fonts/hafs18.woff2': '94bbb6ae4edc',
   'fonts/plex-ar-300.woff2': '69204a03e152',
   'fonts/plex-ar-400.woff2': '12042705dc1f',
@@ -29,22 +31,23 @@ const FILES = {
   'icons/icon-512.png': '3ee501d12c33',
   'icons/icon.svg': 'b350ebf17a72',
   'icons/maskable-512.png': '3f593fc61f97',
-  'index.html': '1561bcb75a65',
+  'index.html': '678ac150cb91',
   'js/access.js': '7e8eb12fd3bf',
   'js/account.js': '958a8d27b62a',
   'js/audio.js': 'cf99b30d49b2',
   'js/db.js': '5f60e22ac193',
   'js/download-sheet.js': '16f84e6e6e0f',
   'js/install.js': 'da98784f2332',
-  'js/library.js': '671a30571033',
+  'js/library.js': 'a97fb1b2721e',
   'js/locale.js': 'd686e588b3e4',
-  'js/main.js': 'f786cda3e2cc',
+  'js/main.js': 'b4703c004d13',
   'js/media.js': '5320e688ce94',
   'js/memory-map.js': '4186c2f88fe4',
   'js/messages.js': '7ee0fff27aed',
   'js/miniatures.js': '7ce32eb088fb',
   'js/mp3.js': '8041af7dac59',
   'js/net.js': '31f42a5449f2',
+  'js/note-tasks.js': '9394e836befb',
   'js/ornament.js': '38d61ec9c7a5',
   'js/passage.js': 'ed55762f12eb',
   'js/plan.js': '5c5afc7451d8',
@@ -52,6 +55,11 @@ const FILES = {
   'js/preferences.js': 'f2b082924a7f',
   'js/protected-ui.js': '70b52610d995',
   'js/quran.js': 'fdd8e332e1c7',
+  'js/recite-audio.js': '03b4c343ca47',
+  'js/recite-engine.js': '62c49c3251b2',
+  'js/recite-input.js': 'dc62642374be',
+  'js/recite-match.js': '98a5dbd3fea6',
+  'js/recite.js': '721b817b2f76',
   'js/repetitions.js': 'a30ebb568a3f',
   'js/scan.js': '61ab266b5397',
   'js/sky.js': 'c90bb16a8d23',
@@ -59,7 +67,7 @@ const FILES = {
   'js/start-picker.js': '931e374852ba',
   'js/start.js': '1cf9bb9a39fd',
   'js/sync-config.js': 'c8e77ce51dff',
-  'js/sync.js': '540bac44e04d',
+  'js/sync.js': '7e3133a082cd',
   'js/themes.js': '1a42db466cd6',
   'js/ui.js': '58e42c99619f',
   'js/vendor/access.js': '29a4c1690d4b',
@@ -70,14 +78,14 @@ const FILES = {
   'js/vendor/sync-O6WOJRX5.js': '5a7bc0262953',
   'js/verses.js': '54ab2af03ebb',
   'js/views/account-status.js': '32ab61f68439',
-  'js/views/downloads.js': 'e5dc1a024786',
-  'js/views/home.js': '8f36c02629db',
-  'js/views/mushaf.js': 'd97eef68906b',
-  'js/views/notebook.js': 'ab2ff97d374a',
+  'js/views/downloads.js': 'e603e7299c7c',
+  'js/views/home.js': '2cb9426e45c7',
+  'js/views/mushaf.js': 'ae541f2a8062',
+  'js/views/notebook.js': 'fcd793e64fbf',
   'js/views/onboarding.js': '653098088fdf',
   'js/views/progress.js': '325027a660f5',
   'js/views/review.js': 'e4b9290b68a8',
-  'js/views/session.js': '8f708ffdff95',
+  'js/views/session.js': '2a6ee91a2fbd',
   'js/views/settings.js': 'f1f0ed0daf80',
   'js/views/sync.js': 'b6cda728ca9a',
   'js/workshop.js': '8dee9fbc06fd',
@@ -165,6 +173,17 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !url.href.startsWith(BASE)) return; // audio etc. go straight to the network
   const path = e.request.mode === 'navigate' ? 'index.html' : (url.origin + url.pathname).slice(BASE.length);
   if (Object.hasOwn(FILES, path)) e.respondWith(appFile(path, e.request));
+  else if (path.startsWith('data/recite/')) e.respondWith((async()=>{
+    const cache=await caches.open('rafiq-recitation-1');
+    const hit=await cache.match(e.request);
+    if(hit)return hit;
+    const response=await fetch(e.request);
+    if(response.ok && response.status===200){
+      const copy=response.clone();
+      try { await cache.put(e.request,copy); } catch { /* still usable online */ }
+    }
+    return response;
+  })());
   else if (/^data\/.+\.json$/.test(path)) e.respondWith(dataFile(url, e.request));
 });
 

@@ -133,7 +133,8 @@ async function boot() {
     // data arrived from another device: refresh the page unless the user is in the middle of something
     const name = location.hash.replace(/^#\/?/, '').split('/');
     const busy = (name[0] === 'mushaf' && name[1]) || name[0] === 'session' || name[0] === 'onboarding' || name[0] === 'sync' || (name[0] === 'review' && name[1]) || document.querySelector('.sheet-back');
-    if (!busy) route(); else if (name[0] !== 'sync') toast(tr("وصلت تحديثات من جهازك الآخر"));
+    // Keep routine updates silent during study. Sync errors still use sync-stopped.
+    if (!busy) route();
   });
   // study time: counted only while a session or review is open and visible
   setInterval(() => { if (tracking && document.visibilityState === 'visible') logDay({ sec: 15 }); }, 15000);
