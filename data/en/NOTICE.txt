@@ -1,0 +1,9 @@
+English translation of the meanings of the Quran
+Rowwad Translation Center, in cooperation with the Rabwah Dawah Association, the Islamic Content Service
+Association in Languages and IslamHouse.com. Version 1.0.22, from QuranEnc.com
+https://quranenc.com/en/browse/english_rwwad
+
+Republished under QuranEnc's terms: the text and its notes are unchanged; the publisher, the source and the
+version are named in the app; remarks on the translation go to QuranEnc.com (each verse links to its page);
+when QuranEnc publishes a new version, run node tools/build-english.mjs again with the new files.
+Files: one per surah, [translation, notes] for each verse in Hafs numbering.

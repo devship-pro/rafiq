@@ -57,6 +57,12 @@ export async function render(root) {
       ? [tr('استمع') + ' ' + num(active.tri.listen), tr('اقرأ') + ' ' + num(active.tri.read), tr('سمّع') + ' ' + num(active.tri.attempts.length)].join(' · ')
       : active ? label('الخطوة','Step','Étape') + ' ' + num(active.step + 1) + ' / 8' : '';
     if (active || assign.resume) return `<p class="kicker">${tr("جلسة لم تكتمل")}</p>${range}${meta}${progress ? `<p class="small mt-s">${progress}</p>` : ''}<div class="mt"><a class="btn primary big" href="#/session">${icon('play')} ${tr("أكمل الجلسة")}</a></div><p class="tiny muted mt-s">${tr("حُفظ تقدّمك تلقائياً")}.</p>`;
+    if (st.paused && state.kv.profile?.reader) {
+      const at = pos?.riwaya === st.riwaya && pos.s >= 1 && pos.s <= 114 ? pos : { s: 1, a: 1 };
+      return `<p class="kicker">${label('قراءتك', 'Your reading', 'Votre lecture')}</p>${cartouche(`<b>${tr("سورة")} ${esc(surahName(at.s))}</b>`)}<p class="ayat-range">${tr("الآية")} ${num(at.a)}</p>
+        <div class="mt"><a class="btn primary big" href="#/mushaf/${at.s}/${at.a}">${icon('book')} ${label('تابع القراءة', 'Continue reading', 'Continuer la lecture')}</a></div>
+        <p class="small muted mt">${label('تريد أن تحفظ أيضاً؟', 'Want to memorise as well?', 'Vous voulez aussi mémoriser ?')} <a href="#/onboarding">${label('أنشئ خطة حفظ', 'Set up a memorisation plan', 'Créer un plan de mémorisation')}</a></p>`;
+    }
     if (st.paused) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s">${tr("الحفظ الجديد متوقف مؤقتاً")}</h2><p class="muted small mt-s">${tr("تستمر المراجعات كالمعتاد. التالي حين تستأنف")}: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}.</p><div class="mt"><button class="btn teal" data-act="resume">${tr("استأنف الحفظ الجديد")}</button></div>`;
     if (doneToday) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s gold">${tr("أتممت حفظ اليوم، بارك الله فيك")}</h2><p class="muted small mt-s">${tr("التالي")}: ${esc(surahName(assign.s))} ${assign.a1}–${assign.a2}. ${tr("الأفضل أن تبدأه غداً بعد تثبيت ما حفظت")}.</p><div class="row wrap gap mt"><a class="btn ghost" href="#/session">${tr("احفظ مقطعاً إضافياً")}</a></div>`;
     if (!isNewDay()) return `<p class="kicker">${tr("ماذا سأحفظ اليوم؟")}</p><h2 class="mt-s">${tr("اليوم للمراجعة والتثبيت")}</h2><p class="muted small mt-s">${state.kv.skipNewOn === day ? `${tr("اخترت أن يكون اليوم يوم تثبيت")}.` : `${tr("هذا ليس من أيام الحفظ الجديد في خطتك")}.`}</p>${range}<div class="row wrap gap mt"><a class="btn ghost" href="#/session">${tr("احفظ رغم ذلك")}</a></div>`;

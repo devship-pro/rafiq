@@ -104,6 +104,8 @@ Firestore usage depends on time online, listeners and write frequency. Monitor q
 ## Sources (never mixed between riwayat)
 - **Quran text:** King Fahd Glorious Quran Printing Complex (KFGQPC) Unicode text — Hafs v18 and Warsh v10 — and their matching fonts, via the `thetruetruth/quran-data-kfgqpc` repository.
 - **Tafsir:** التفسير الميسر (King Fahd Complex), via api.alquran.cloud, keyed to Hafs numbering. In Warsh, tafsir is shown through a word-aligned Warsh→Hafs verse map, labelled "(بترقيم حفص …)" where numbering differs.
+- **English translation:** Rowwad Translation Center, v1.0.22, from QuranEnc.com, shown unchanged with its notes and a link for remarks to the translators (their republishing terms are in `data/en/NOTICE.txt`). It follows Hafs numbering; in Warsh, verses are grouped with the Hafs verses they cover and labelled.
+- **Word by word:** Quranic Arabic Corpus 0.4 (corpus.quran.com, GPL with its terms of use, `data/words/NOTICE.txt`): meaning, transliteration, word type, root and dictionary meaning of verbs. It follows Hafs. For Warsh every word points to the Hafs word in the same place, and words Warsh reads with other letters or vowels are marked; transliteration is not shown for Warsh because it is the Hafs pronunciation.
 - **Surah metadata** (Meccan/Medinan, hizb quarters, sajdas): api.alquran.cloud `quran-uthmani`.
 - **QR codes:** qrcode-generator by Kazuhiko Arase (MIT), vendored in `js/vendor/qrcode.js`.
 - **Audio:** continuous full-surah recordings, so nothing is cut between verses. Warsh: mp3quran.net (Al-Kazabri, Al-Kouchi, Al-Husary, Yassin, Al-Dosari) and quranicaudio.com (Abdul Basit). Hafs: mp3quran.net and quran.com. Verse positions are in `data/audio/*.json` (`surahs[s-1] = [first frame byte, bytes per second, [start, length, gap, length…] in 10 ms, own url?]`), built from the mp3quran.net and quran.com timing APIs and checked against each narration's own verse count. These files are cached for good by the service worker: give a changed file a new name. everyayah.com verse files are only the fallback.
@@ -123,6 +125,14 @@ node C:\Users\msi\rafiq\tools\build-data.mjs
 
 It writes `data/meta.json`, `data/{hafs,warsh,tafsir}/001–114.json`, and `tools/align-report.json` (Warsh↔Hafs alignment coverage).
 
+The English data comes from `tools/raw/en/` (QuranEnc's `english_rwwad` per surah as `rwwad.json`, and the corpus files `word-by-word.txt`, `phonetic.txt`, `morphology.txt`, `lemmas.txt`, `chapters.json` from the `kaisdukes/quranic-corpus-api` repository):
+
+```powershell
+node C:\Users\msi\rafiq\tools\build-english.mjs
+```
+
+It checks every count, the note numbers of each verse, and the sound of every word against its Arabic letters, and stops on any mismatch. Add `--list` to print the Warsh words that do not line up with a Hafs word.
+
 ## Project layout
 ```
 index.html, manifest.webmanifest
@@ -137,6 +147,8 @@ js/preferences.js       theme (day / night / match device) and language, kept pe
 js/passage.js           the open passage: create, resize, move; used by the session, Settings and home
 js/main.js              router, prefs, study-time tracking, SW registration
 js/db.js                IndexedDB stores + schema/migrations + backup validation
+js/views/reader.js      reading a surah: mushaf, Arabic + English, word by word, English; study panel, word details, notes
+js/english.js           English translation and word meanings, Warsh grouping
 js/quran.js             text/tafsir loading, surah/juz helpers, Arabic normalization
 js/workshop.js          optional focus, comparison, bridge and recall exercises
 js/practice.js          visual windows, word alignment and bridge boundaries

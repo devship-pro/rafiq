@@ -211,3 +211,11 @@ https://github.com/microsoft/onnxruntime
 License in data/recite/ORT-LICENSE.txt
 
 Cairo Arabic variable font, The Cairo Project Authors, SIL Open Font License 1.1. See fonts/Cairo-OFL.txt.
+
+English translation of the meanings of the Quran
+Rowwad Translation Center, version 1.0.22, QuranEnc.com. Republished under QuranEnc's terms; see data/en/NOTICE.txt.
+https://quranenc.com/en/browse/english_rwwad
+
+Word by word meanings
+Quranic Arabic Corpus 0.4, Kais Dukes, University of Leeds, GNU General Public License with the corpus terms of use;
+see data/words/NOTICE.txt. https://corpus.quran.com

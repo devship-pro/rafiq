@@ -1,0 +1,16 @@
+Word meanings, transliteration, word type and root
+Quranic Arabic Corpus (Version 0.4), Copyright (C) 2011 Kais Dukes, Language Research Group, University of Leeds.
+Maintained by the quran.com team. License: GNU General Public License.
+https://corpus.quran.com
+
+TERMS OF USE (from the corpus):
+- Permission is granted to copy and distribute verbatim copies of this file, but CHANGING IT IS NOT ALLOWED.
+- This annotation can be used in any website or application, provided its source (the Quranic Arabic Corpus)
+  is clearly indicated, and a link is made to http://corpus.quran.com to enable users to keep track of changes.
+- This copyright notice shall be included in all verbatim copies of the text, and shall be reproduced
+  appropriately in all works derived from or containing substantial portion of this file.
+
+The glosses, transliterations, roots and dictionary meanings are kept as published. Rafiq only splits them
+per surah and records where each word sits in the King Fahd Complex text (tools/build-english.mjs).
+The data follows the Hafs reading. warsh/NNN.json gives, for each Warsh word, the place of the Hafs word
+in the same position and lists the words Warsh reads with other letters or vowels (tools/reading-diff.mjs).

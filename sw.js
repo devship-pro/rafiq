@@ -3,10 +3,10 @@
 // An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
 // FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
 /*stamp*/
-const VERSION = '70604a13131b';
+const VERSION = 'e18a0b7de1ac';
 const FILES = {
-  'css/app.css': '03be3b9051b5',
-  'css/theme.css': 'f5eee555ffee',
+  'css/app.css': 'aacda51e8b0c',
+  'css/theme.css': '1b8b9344d767',
   'data/hafs/001.json': '3ac68161ef04',
   'data/meta.json': 'afdeb71fcd14',
   'data/pairs-hafs.json': '0c8b78004e9d',
@@ -37,6 +37,7 @@ const FILES = {
   'js/audio.js': 'cf99b30d49b2',
   'js/db.js': '5f60e22ac193',
   'js/download-sheet.js': '16f84e6e6e0f',
+  'js/english.js': 'bb9b7428b6f1',
   'js/install.js': 'da98784f2332',
   'js/library.js': 'a97fb1b2721e',
   'js/locale.js': 'd686e588b3e4',
@@ -79,11 +80,12 @@ const FILES = {
   'js/verses.js': '54ab2af03ebb',
   'js/views/account-status.js': '32ab61f68439',
   'js/views/downloads.js': 'e603e7299c7c',
-  'js/views/home.js': '2cb9426e45c7',
-  'js/views/mushaf.js': 'ae541f2a8062',
+  'js/views/home.js': '2437d8e792af',
+  'js/views/mushaf.js': 'd9f9f92bb401',
   'js/views/notebook.js': 'fcd793e64fbf',
-  'js/views/onboarding.js': '653098088fdf',
+  'js/views/onboarding.js': 'd5d49a9df4d4',
   'js/views/progress.js': '325027a660f5',
+  'js/views/reader.js': '62e5de299eac',
   'js/views/review.js': 'e4b9290b68a8',
   'js/views/session.js': '2a6ee91a2fbd',
   'js/views/settings.js': 'f1f0ed0daf80',

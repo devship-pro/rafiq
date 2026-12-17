@@ -56,6 +56,7 @@ export async function render(root) {
         <div class="card tight">${icon("target")}<b>${tr("احفظ")}</b><p class="small muted">${tr("خطوات متدرجة واسترجاع نشط")}</p></div>
         <div class="card tight">${icon("review")}<b>${tr("ثبّت")}</b><p class="small muted">${tr("مراجعة متباعدة تتكيّف معك")}</p></div>
       </div>
+      <button class="btn ghost mt" data-reader>${icon('book')} ${label('أريد أن أقرأ القرآن وأفهمه فقط','I just want to read and understand the Quran','Je veux seulement lire et comprendre le Coran')}</button>
       ${installButton()}
       <p class="tiny muted mt" ${state.kv.sync ? 'hidden' : ''}>${tr("بياناتك تبقى على جهازك، ولا حاجة إلى أي حساب")}${syncAvailable() ? `${tr("؛ ")}${tr("والمزامنة بين أجهزتك اختيارية")}` : ""}.</p>
       ${state.kv.sync?.googleUid ? `<button class="link small mt" data-mail-off>${label('تسجيل الخروج','Sign out','Déconnexion')}</button>` : ''}
@@ -120,11 +121,11 @@ export async function render(root) {
 
   function paint() {
     root.innerHTML = `<div class="ob">
-      ${d.step > 0 ? `<div class="steps" aria-hidden="true">${Array.from({ length: TOTAL - 1 }, (_, i) => `<i class="${i + 1 < d.step ? 'done' : i + 1 === d.step ? 'cur' : ''}"></i>`).join('')}</div>` : ''}
+      ${d.step > 0 && !d.reader ? `<div class="steps" aria-hidden="true">${Array.from({ length: TOTAL - 1 }, (_, i) => `<i class="${i + 1 < d.step ? 'done' : i + 1 === d.step ? 'cur' : ''}"></i>`).join('')}</div>` : ''}
       <div class="ob-body view">${screens[d.step]()}</div>
       ${d.step ? `<div class="ob-nav">
         ${d.step > 0 ? `<button class="btn ghost" data-back>${icon('chevR')} ${tr("السابق")}</button>` : ''}
-        <button class="btn primary big" data-next>${d.step === TOTAL - 1 ? tr("ابدأ رحلتي") : tr("التالي")} ${d.step === TOTAL - 1 ? icon('sparkle') : icon('chevL')}</button>
+        <button class="btn primary big" data-next>${d.reader && d.step === 1 ? `${label('ابدأ القراءة','Start reading','Commencer la lecture')} ${icon('book')}` : `${d.step === TOTAL - 1 ? tr("ابدأ رحلتي") : tr("التالي")} ${d.step === TOTAL - 1 ? icon('sparkle') : icon('chevL')}`}</button>
       </div>` : ''}</div>`;
     root.querySelector('.ob').addEventListener('languagechange', () => {
       sessionStorage.setItem('rafiq-setup', JSON.stringify({...d, priorJuz:[...d.priorJuz], priorSurah:[...d.priorSurah]}));
@@ -138,13 +139,21 @@ export async function render(root) {
     box.innerHTML = meta.surahs.filter((s) => !f || fold(s.ar).includes(f) || fold(s.en).includes(f) || String(s.n) === surahFilter.trim()).map((s) => `<label><input type="checkbox" data-ps="${s.n}" ${d.priorSurah.has(s.n) ? 'checked' : ''}><span class="grow">${s.n}. ${esc(surahName(s.n))}</span><span class="tiny muted">${versesWord(count(d.riwaya, s.n))}</span></label>`).join('') || `<p class="muted small" style="padding:10px">${tr("لا نتيجة")}</p>`;
   }
 
+  // reading only: no plan is set up and new memorisation stays paused until the reader starts it from Home or Settings
+  async function startReading() {
+    root.querySelector('[data-next]').disabled = true;
+    await saveSettings({ ...settings(), riwaya: d.riwaya, paused: true });
+    await setKV('profile', { onboarded: true, reader: true, createdAt: new Date().toISOString() });
+    applyPrefs();
+    go('#/mushaf/1');
+  }
   async function finish() {
 
     const btn = root.querySelector('[data-next]');
     btn.disabled = true;
     const a = amountObj();
     const begin = d.startMode === 'custom' ? { startMode: 'custom', order: d.order, start: { s: d.start.s, a: Math.min(Math.max(1, d.start.a), count(d.riwaya, d.start.s)) } } : startPatch(d.startMode);
-    await saveSettings({ ...settings(), riwaya: d.riwaya, level: d.level, ...begin, minutes: d.minutes, method: d.method, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
+    await saveSettings({ ...settings(), paused: false, riwaya: d.riwaya, level: d.level, ...begin, minutes: d.minutes, method: d.method, amount: { id: a.id, kind: a.kind, n: a.n }, newDays: d.newDays, reviewDays: d.reviewDays });
     const ranges = [];
     for (const s of d.priorSurah) ranges.push([s, 1, count(d.riwaya, s)]);
     const jr = juzRanges(d.riwaya);
@@ -165,9 +174,11 @@ export async function render(root) {
       if (d.step === 3 && d.startMode === 'custom') { const n = count(d.riwaya, d.start.s); if (!(d.start.a >= 1 && d.start.a <= n)) return toast(`${tr("رقم الآية بين 1 و")}${n}`); }
       if (d.step === 5 && !d.reviewDays.length) return toast(tr("اختر يوماً واحداً على الأقل للمراجعة"));
       if (d.step === TOTAL - 1) return finish();
+      if (d.reader && d.step === 1) return startReading();
       d.step++; paint(); root.querySelector('.ob-body h1')?.focus?.(); return;
     }
-    if (t.dataset.back !== undefined) { d.step--; paint(); return; }
+    if (t.dataset.back !== undefined) { d.step--; if (!d.step) d.reader = false; paint(); return; }
+    if (t.dataset.reader !== undefined) { d.reader = true; d.step = 1; paint(); root.querySelector('.ob-body h1')?.focus?.(); return; }
     if (t.dataset.riwaya) { d.riwaya = t.dataset.riwaya; document.documentElement.classList.toggle('warsh', d.riwaya === 'warsh'); }
     else if (t.dataset.level) d.level = t.dataset.level;
     else if (t.dataset.juz) { const j = +t.dataset.juz; d.priorJuz.has(j) ? d.priorJuz.delete(j) : d.priorJuz.add(j); }
