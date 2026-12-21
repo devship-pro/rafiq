@@ -1,7 +1,7 @@
 import { tr } from './locale.js';
 // Recitation audio. Passages and whole surahs play from one continuous full-surah recording, located by verse
 // timings (data/audio), so nothing is cut between verses. The older verse-by-verse files from everyayah.com are the fallback.
-import { loadSurah, loadTimings, surahName, RIWAYA } from './quran.js';
+import { loadSurah, loadTimings, surahName, RIWAYA, count } from './quran.js';
 import { trimFrames, id3 } from './mp3.js';
 import { takeSound, soundState, dropSound } from './media.js';
 
@@ -144,6 +144,37 @@ export function downloadPassage(riwaya, reciterId, s, a1, a2, onProgress) {
   }
   if (onProgress) job.subs.add(onProgress);
   return job.done;
+}
+/** a whole surah of a reciter is kept on this device (as one saved part, or inside a larger one) */
+export async function surahKept(riwaya, reciterId, s) {
+  const rec = reciterOf(riwaya, reciterId);
+  try {
+    const n = count(riwaya, s);
+    const c = await audioCache();
+    return (await c.keys()).some((k) => { const x = readKey(k.url); return x && x.rec === rec && x.s === s && x.a1 <= 1 && x.a2 >= n; });
+  } catch { return false; }
+}
+/** surahs of a reciter kept whole on this device */
+export async function keptSurahs(riwaya, reciterId) {
+  const rec = reciterOf(riwaya, reciterId), out = new Set();
+  try { for (const k of await (await audioCache()).keys()) { const x = readKey(k.url); if (x && x.rec === rec && x.a1 <= 1 && x.a2 >= count(riwaya, x.s)) out.add(x.s); } } catch { /* no cache api */ }
+  return out;
+}
+/** bytes of a whole surah in a reciter's continuous recording */
+export async function surahBytes(riwaya, reciterId, s) {
+  const n = count(riwaya, s);
+  return (await rangeInfo(riwaya, reciterId, s, 1, n)).bytes;
+}
+/** keeps a whole surah on the device for listening without internet; the same saved part the Downloads page lists.
+ *  Unlike downloadPassage it makes no MP3 file, so nothing heavy is built for every surah. */
+export async function keepSurah(riwaya, reciterId, s, onProgress) {
+  const rec = reciterOf(riwaya, reciterId);
+  if (await surahKept(riwaya, reciterId, s)) return 0;
+  const n = count(riwaya, s), f = await fullOf(rec, s);
+  const blob = await fetchSlice(f, 1, n, onProgress);
+  const c = await audioCache();
+  await c.put(sliceKey(rec, s, 1, n), new Response(blob, { headers: { 'content-type': 'audio/mpeg', 'x-size': String(blob.size), 'x-sec': String(blob.size / f.bps), 'x-at': String(Date.now()) } }));
+  return blob.size;
 }
 export const fileName = ({ s, a1, a2 }) => `${tr("سورة")} ${surahName(s)} - ${a1 === a2 ? `${tr("الآية")} ${a1}` : `${tr("من")} ${a1} ${tr("إلى")} ${a2}`}.mp3`;
 /** a proper MP3 file: whole frames, with the surah, ayat and reciter as its title */

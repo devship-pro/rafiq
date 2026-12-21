@@ -84,7 +84,7 @@ export async function render(root) {
   function paint(){
     if(disposed)return;
     const total=list.reduce((a,x)=>a+x.bytes,0);
-    root.innerHTML=`<div class="page-h"><div><h1>${tr('تنزيلاتي')}</h1><p>${list.length?num(list.length)+' · '+fileSize(total):tr('استمع إلى ما نزّلته دون اتصال')}</p></div><button class="btn primary" data-new>${icon('download')} ${tr('نزّل مقطعاً')}</button></div>
+    root.innerHTML=`<div class="page-h"><div><h1>${tr('تنزيلاتي')}</h1><p>${list.length?num(list.length)+' · '+fileSize(total):tr('استمع إلى ما نزّلته دون اتصال')}</p></div><div class="row gap-s wrap"><a class="btn ghost" href="#/offline">${icon('wifiOff')} ${L('رفيق دون اتصال','Rafiq without internet','Rafiq sans internet')}</a><button class="btn primary" data-new>${icon('download')} ${tr('نزّل مقطعاً')}</button></div></div>
       <div data-now>${nowHTML()}</div>
       ${list.length?`<input type="search" data-query placeholder="${search}" aria-label="${search}" value="${esc(query)}">
         <div class="chips mt-s" data-tabs></div><div data-tracks></div>`:

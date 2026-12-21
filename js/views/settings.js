@@ -1,5 +1,5 @@
 import { accountStatus } from './account-status.js';
-import { tr, locale, label } from '../locale.js';
+import { tr, locale, label, label as L } from '../locale.js';
 // Settings: plan, review intervals, session requirements, audio, appearance, reminders, data.
 import { state, setKV, put, uid, snapshot, validate, migrate, replaceAll, wipe, SCHEMA } from '../db.js';
 import { getMeta, surahName, count, loadSurah, juzRanges, RIWAYA } from '../quran.js';
@@ -10,7 +10,6 @@ import { icon, esc, num, toast, sheet, confirmSheet, downloadFile, minutes, coun
 import { go, applyPrefs } from '../main.js';
 import { installSection } from '../install.js';
 import { appearance } from '../preferences.js';
-import { fetchJSONText } from '../net.js';
 import { fitPassage, movePassage } from '../passage.js';
 import { syncSection, syncClick } from './sync.js';
 
@@ -20,7 +19,6 @@ export async function render(root, params) {
   const amountIsCustom = !AMOUNTS.some((a) => a.id === st.amount.id);
   const section = (id, title, ic, body, desc = '') => `<section class="card mt" id="sec-${id}" aria-labelledby="h-${id}"><div class="card-h"><div><h2 id="h-${id}">${icon(ic)} ${title}</h2>${desc ? `<p class="small muted">${desc}</p>` : ''}</div></div>${body}</section>`;
   const toggle = (key, on, label, sub = '') => `<label class="switch" style="justify-content:space-between;width:100%;padding:8px 0"><span><span>${label}</span>${sub ? `<br><span class="tiny muted">${sub}</span>` : ''}</span><input type="checkbox" data-toggle="${key}" ${on ? 'checked' : ''}><span class="tr"></span></label>`;
-  const cachedCount = await dataCacheCount();
 
   root.innerHTML = `
   <div class="page-h"><div><h1>${tr("الإعدادات")}</h1><p>${tr("تُحفظ التغييرات تلقائياً، ولا يضيع تقدمك عند تعديل الخطة")}.</p></div></div>
@@ -78,7 +76,7 @@ export async function render(root, params) {
     <div class="row wrap gap"><button class="btn teal" data-export>${icon('download')} ${tr("تصدير نسخة احتياطية")}</button><label class="btn ghost" style="cursor:pointer">${icon('upload')} ${tr("استعادة من ملف")}<input type="file" accept="application/json,.json" data-import class="sr"></label>${state.kv.preImport ? `<button class="btn ghost" data-undoimport>${tr("التراجع عن آخر استعادة")}</button>` : ''}</div>
     <p class="tiny muted mt-s">${tr("النسخة ملف JSON يحوي خطتك ومحفوظك ومراجعاتك وملاحظاتك. احفظه في مكان آمن")}.</p>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-    <div class="row between wrap gap"><div><b style="font-weight:500">${tr("المصحف والتفسير دون اتصال")}</b><p class="tiny muted">${cachedCount >= 342 ? `${tr("محفوظ كاملاً على جهازك")}.` : `${tr("محفوظ")} ${num(cachedCount)} ${tr("من")} ${num(342)} ${tr("ملفاً. تُحفظ السور تلقائياً عند فتحها")}.`}</p></div><button class="btn sm ghost" data-offline ${window.rafiqMobile ? "hidden" : ""} ${cachedCount >= 342 ? 'disabled' : ''}>${icon('download')} ${tr("نزّل الكل (نحو 7 م.ب)")}</button></div>
+    <a class="row between wrap gap off-link" href="#/offline"><div><b style="font-weight:500">${L('رفيق دون اتصال', 'Rafiq without internet', 'Rafiq sans internet')}</b><p class="tiny muted">${L('نزّل المصحف والتفسير والترجمة والتلاوات مرة واحدة، واستعمل التطبيق كله دون اتصال.', 'Download the Quran, tafsir, translation and recitations once, and use the whole app offline.', 'Téléchargez une fois le Coran, le tafsir, la traduction et les récitations, et utilisez toute l’application hors ligne.')}</p></div><span class="btn sm ghost">${icon('download')} ${L('افتح', 'Open', 'Ouvrir')}</span></a>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
     <button class="btn danger sm" data-wipe>${icon('trash')} ${tr("حذف كل البيانات")}</button>`)}
   ${section('about', tr("المصادر وحدود التطبيق"), 'info', `
@@ -139,7 +137,6 @@ export async function render(root, params) {
       if (!(await confirmSheet(tr("التراجع عن الاستعادة؟"), label('ستُستعاد النسخة السابقة على جميع الأجهزة المرتبطة.','The previous backup will replace data on all linked devices.','La sauvegarde précédente remplacera les données de tous les appareils associés.'), tr("أرجِع بياناتي السابقة")))) return;
       const prev = state.kv.preImport; await replaceAll(migrate(prev), { epoch: true }); applyPrefs(); toast(tr("استُعيدت بياناتك السابقة")); return render(root, []);
     }
-    if (ds.offline !== undefined) return downloadAllData(b);
     if (ds.wipe !== undefined) {
       if (!(await confirmSheet(tr("حذف كل البيانات؟"), `${tr("سيُحذف محفوظك ومراجعاتك وملاحظاتك وإعداداتك من هذا الجهاز نهائياً. ننصح بتصدير نسخة احتياطية أولاً")}.${state.kv.sync ? ` ${tr("وتتوقف المزامنة على هذا الجهاز، وتبقى النسخة السحابية وأجهزتك الأخرى كما هي")}.` : ''}`, tr("احذف كل شيء"), true))) return;
       if (state.kv.sync?.googleUid) await (await import('../sync.js')).disableSync();
@@ -291,19 +288,3 @@ async function convertProgress(from, to) {
   return n;
 }
 
-async function dataCacheCount() {
-  if (window.rafiqMobile) return 342;
-  try { const c = await caches.open('rafiq-data-v1'); return (await c.keys()).filter((r) => /\/data\/(hafs|warsh|tafsir)\//.test(r.url)).length; } catch { return 0; }
-}
-async function downloadAllData(btn) {
-  if (!navigator.onLine) return toast(tr("تحتاج إلى اتصال لتنزيل البيانات"));
-  btn.disabled = true;
-  const urls = [];
-  for (let s = 1; s <= 114; s++) { const p = String(s).padStart(3, '0'); urls.push(`data/hafs/${p}.json`, `data/warsh/${p}.json`, `data/tafsir/${p}.json`); }
-  const c = await caches.open('rafiq-data-v1');
-  let done = 0, failed = 0;
-  const work = async () => { while (urls.length) { const u = urls.shift(); try { const key = new URL(u, location.href).href; if (!(await c.match(key).then((r) => r?.json()).catch(() => null))) await c.put(key, new Response(await fetchJSONText(u), { headers: { 'Content-Type': 'application/json; charset=utf-8' } })); } catch { failed++; } done++; btn.textContent = `${tr("جارٍ التنزيل…")} ${Math.round((done / 342) * 100)}${tr("٪")}`; } };
-  await Promise.all([work(), work(), work(), work()]);
-  toast(failed ? tr("تعذّر تنزيل بعض الملفات؛ أعد المحاولة") : tr("المصحف والتفسير محفوظان للعمل دون اتصال"), failed ? '' : 'gold');
-  go(location.hash);
-}

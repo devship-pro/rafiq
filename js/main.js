@@ -27,6 +27,7 @@ const VIEWS = {
   settings: () => import('./views/settings.js'),
   sync: () => import('./views/sync.js'),
   downloads: () => import('./views/downloads.js'),
+  offline: () => import('./views/offline.js'),
 };
 
 let cleanup = null, tracking = false, renderToken = 0;
@@ -55,7 +56,7 @@ async function route() {
   const nav = $('#nav');
   nav.hidden = key === 'onboarding' || !onboarded;
   $('#shell').classList.toggle('no-nav', nav.hidden);
-  nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === (key === 'downloads' ? 'mushaf' : key) && a.setAttribute('aria-current', 'page')));
+  nav.querySelectorAll('a').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.r === (key === 'downloads' ? 'mushaf' : key === 'offline' ? 'settings' : key) && a.setAttribute('aria-current', 'page')));
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null; tracking = false;
   const main = $('#main');

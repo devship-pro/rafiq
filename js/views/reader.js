@@ -128,7 +128,7 @@ export async function render(root, s, focusA) {
     await englishReady();
     if (mode === 'english') {
       // paragraphs begin where the mushaf marks a quarter of a hizb (۞)
-      const hq = (warsh ? await loadSurah('hafs', s) : verses).map((v) => v.q);
+      const hq = ((warsh ? await loadSurah('hafs', s).catch(() => null) : verses) || []).map((v) => v.q); // without it: one paragraph
       const out = []; let para = [];
       for (const r of rowList) {
         const h = r.hafs[0];
