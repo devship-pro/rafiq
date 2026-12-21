@@ -3,9 +3,9 @@
 // An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
 // FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
 /*stamp*/
-const VERSION = 'e18a0b7de1ac';
+const VERSION = 'bc8afd3a5a64';
 const FILES = {
-  'css/app.css': 'aacda51e8b0c',
+  'css/app.css': '0d6bf0d13f63',
   'css/theme.css': '1b8b9344d767',
   'data/hafs/001.json': '3ac68161ef04',
   'data/meta.json': 'afdeb71fcd14',
@@ -63,6 +63,7 @@ const FILES = {
   'js/recite.js': '721b817b2f76',
   'js/repetitions.js': 'a30ebb568a3f',
   'js/scan.js': '61ab266b5397',
+  'js/search.js': 'f02838dd023b',
   'js/sky.js': 'c90bb16a8d23',
   'js/srs.js': 'f371207d7857',
   'js/start-picker.js': '931e374852ba',
@@ -81,7 +82,7 @@ const FILES = {
   'js/views/account-status.js': '32ab61f68439',
   'js/views/downloads.js': 'e603e7299c7c',
   'js/views/home.js': '2437d8e792af',
-  'js/views/mushaf.js': 'd9f9f92bb401',
+  'js/views/mushaf.js': 'd5e8cba91806',
   'js/views/notebook.js': 'fcd793e64fbf',
   'js/views/onboarding.js': 'd5d49a9df4d4',
   'js/views/progress.js': '325027a660f5',
