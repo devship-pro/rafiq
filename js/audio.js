@@ -234,10 +234,10 @@ class Player {
   }
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
   #set(st) { this.state = st; if (st === 'idle') dropSound(this); else soundState(this, st === 'playing' || st === 'loading' ? 'playing' : 'paused'); this.subs.forEach((f) => f(this)); }
-  async play({ riwaya, reciter, s, verses, repeatEach = 1, repeatAll = 1, rate = 1, onEnd, onLoop }) {
+  async play({ riwaya, reciter, s, verses, repeatEach = 1, repeatAll = 1, rate = 1, hold = false, onEnd, onLoop }) {
     this.stop(true);
     const rec = reciterOf(riwaya, reciter);
-    this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, onEnd, onLoop };
+    this.opts = { s, rec, repeatEach: Math.max(1, repeatEach), repeatAll: Math.max(1, repeatAll), rate, hold, onEnd, onLoop };
     this.opts.riwaya = riwaya; this.opts.verses = verses;
     const token = this.token = Symbol('run');
     this.#take();
@@ -294,12 +294,12 @@ class Player {
   }
   #tick() {
     const F = this.full; if (!F || this.el.seeking || !this.el.currentSrc) return;
-    const t = this.el.currentTime, seg = F.segs[this.pos.item];
+    const t = this.el.currentTime, seg = F.segs[this.pos.item], hold = this.opts.hold && this.cur.a;
     if (t < seg.t0 - 1) return; // still moving to the start of the passage
     clearTimeout(this.timer);
-    const left = (seg.t1 - t) / (this.el.playbackRate || 1);
+    const left = ((hold ? rangeEnd(F.f, hold) - F.base : seg.t1) - t) / (this.el.playbackRate || 1);
     if (left <= 0.02) return this.#segEnd();
-    let a = seg.a1; while (a < seg.a2 && F.f.v[a][0] - F.base <= t + 0.05) a++;
+    let a = hold || seg.a1; if (!hold) while (a < seg.a2 && F.f.v[a][0] - F.base <= t + 0.05) a++;
     if (a !== this.cur.a) { this.cur = { a, item: this.pos.item, each: this.pos.each, all: this.pos.all }; this.subs.forEach((f) => f(this)); }
     // between the sparse timeupdate events, stop exactly at the end of the segment
     if (left < 0.4 && !this.el.paused) this.timer = setTimeout(() => this.#tick(), left * 1000);
@@ -307,6 +307,11 @@ class Player {
   #segEnd() {
     const F = this.full, p = this.pos, o = this.opts; if (!F) return;
     clearTimeout(this.timer);
+    if (o.hold) {
+      this.el.currentTime = Math.max(0, F.f.v[this.cur.a - 1][0] - PAD - F.base);
+      if (this.el.paused) this.#start(this.token);
+      return;
+    }
     if (p.each < o.repeatEach) p.each++;
     else {
       p.each = 1;
@@ -340,6 +345,7 @@ class Player {
     const it = this.items[this.pos.item];
     if (this.pos.file + 1 < it.files.length) { this.pos.file++; return this.#load(); }
     this.pos.file = 0;
+    if (this.opts.hold) return this.#load();
     if (this.pos.each < this.opts.repeatEach) { this.pos.each++; return this.#load(); }
     this.pos.each = 1;
     if (this.pos.item + 1 < this.items.length) { this.pos.item++; return this.#load(); }
@@ -350,6 +356,8 @@ class Player {
   pause() { if (this.state === 'playing' || this.state === 'loading') { this.el.pause(); this.#set('paused'); } }
   resume() { if (this.state !== 'paused') return; this.#take(); this.el.play().then(() => this.#set('playing')).catch(() => this.#set('error')); }
   toggle() { this.state === 'paused' ? this.resume() : this.pause(); }
+  /** stay on the current verse and repeat it until this is turned off */
+  setHold(on) { if (this.opts) { this.opts.hold = !!on; this.#tick(); } }
   setRate(r) { if (this.opts) this.opts.rate = r; this.el.playbackRate = r; }
   stop(silent) {
     this.token = null; this.full = null; clearTimeout(this.timer);

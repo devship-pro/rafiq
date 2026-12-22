@@ -9,7 +9,7 @@ import { surahName, RIWAYA } from '../quran.js';
 import { icon, esc, num, toast, confirmSheet, fileSize, clock, countWord } from '../ui.js';
 
 export const partName = (x) => `${tr("سورة")} ${esc(surahName(x.s))} <bdi dir="ltr">${x.a1 === x.a2 ? num(x.a1) : `${num(x.a1)}–${num(x.a2)}`}</bdi>`;
-const MODES = [['next', tr("بالترتيب مرة")], ['all', tr("كرّر الكل")], ['one', tr("كرّر المقطع")]];
+const MODES = [['next', L('بلا تكرار','No repeat','Une fois')], ['one', L('هذا المقطع','This one','Ce titre')], ['all', L('الكل','All','Tout')]];
 const canShare = (() => { try { return !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.mp3', { type: 'audio/mpeg' })] }); } catch { return false; } })();
 
 export async function render(root) {
@@ -35,26 +35,27 @@ export async function render(root) {
       const saved=library.saved(list);
       return saved?`<button class="btn teal mb deck-resume" data-resume>${icon('play')} ${resume} · ${partName(saved.queue[saved.i])} · ${clock(saved.time)}</button>`:'';
     }
-    return `<section class="deck mb" aria-label="${tr('المشغّل')}">
-      <div class="row between gap"><div class="deck-art" aria-hidden="true"><span>${num(x.s)}</span></div>
-        <div class="grow"><p class="tiny">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya].split(' ')[0]}</p><h2>${partName(x)}</h2></div>
+    const tool=(act,ic,name)=>`<button data-${act}><span class="tool-ic" dir="ltr" aria-hidden="true">${ic}</span><span class="tool-l">${name}</span></button>`;
+    const skip=(n,name)=>`<button class="icon-btn skip ${n>0?'fwd':''}" data-jump="${n}" title="${name}" aria-label="${name}">${icon('turn')}<small aria-hidden="true">10</small></button>`;
+    return `<section class="deck lapis mb" aria-label="${tr('المشغّل')}">
+      <div class="deck-top"><div class="deck-art" aria-hidden="true"><span>${num(x.s)}</span></div>
+        <div class="grow"><h2>${partName(x)}</h2><p class="small">${esc(x.rec.name.split(' — ')[0])} · ${RIWAYA[x.riwaya].split(' ')[0]}</p></div>
         ${button('favorite',fav,'star',star(x))}</div>
-      <div class="now-line mt-s" dir="ltr"><span class="tiny" data-t>0:00</span><input type="range" min="0" max="1000" value="0" data-seek aria-label="${tr("موضع الاستماع")}"><span class="tiny" data-d>${clock(x.sec)}</span></div>
+      <div class="deck-seek" dir="ltr"><input type="range" min="0" max="1000" value="0" data-seek aria-label="${tr("موضع الاستماع")}"><span data-t>0:00</span><span data-d>${clock(x.sec)}</span></div>
       <div class="now-keys" dir="ltr">
-        ${button('shuffle',shuffle,'shuffle',!!library.original)}
+        ${skip(-10,L('ارجع ١٠ ثوانٍ','Back 10 seconds','Reculer de 10 secondes'))}
         ${button('prev',tr('المقطع السابق'),'prev')}
         <button class="play-btn" data-toggle></button>
         ${button('next',tr('المقطع التالي'),'next')}
-        <button class="icon-btn" data-repeat>${icon('repeat')}<small></small></button>
+        ${skip(10,L('تقدّم ١٠ ثوانٍ','Forward 10 seconds','Avancer de 10 secondes'))}
       </div>
-      <div class="deck-tools" dir="ltr">
-        <button data-jump="-10">−10s</button><button data-speed aria-label="${tr('سرعة التشغيل')}"></button>
-        <button data-loop title="${L('تكرار جزء','Loop section','Boucle')}"></button>
-        <button data-sleep aria-label="${sleep}">${icon('moon')}<span></span></button>
-        <button data-jump="10">+10s</button>
+      <div class="rep-seg" role="group" aria-label="${L('التكرار','Repeat','Répétition')}">${icon('repeat')}${MODES.map(([k,l])=>`<button data-mode="${k}">${l}</button>`).join('')}</div>
+      <div class="deck-tools">
+        ${tool('loop','A–B','')}${tool('speed','',L('السرعة','Speed','Vitesse'))}
+        ${tool('sleep',icon('moon'),sleep)}${tool('shuffle',icon('shuffle'),L('عشوائي','Shuffle','Aléatoire'))}
       </div>
-      <button class="deck-queue" data-view="queue">${icon('layers')} ${queue} <bdi data-index></bdi> <span data-up></span></button>
-      <p class="tiny center" data-err role="status"></p></section>`;
+      <button class="deck-queue" data-view="queue">${icon('layers')} <span>${queue} <bdi data-index></bdi></span> <span data-up></span></button>
+      <p class="small center" data-err role="status"></p></section>`;
   };
   const currentSet=()=>prefs.sets.find(p=>p.id===view);
   function tracks(){
@@ -84,7 +85,7 @@ export async function render(root) {
   function paint(){
     if(disposed)return;
     const total=list.reduce((a,x)=>a+x.bytes,0);
-    root.innerHTML=`<div class="page-h"><div><h1>${tr('تنزيلاتي')}</h1><p>${list.length?num(list.length)+' · '+fileSize(total):tr('استمع إلى ما نزّلته دون اتصال')}</p></div><div class="row gap-s wrap"><a class="btn ghost" href="#/offline">${icon('wifiOff')} ${L('رفيق دون اتصال','Rafiq without internet','Rafiq sans internet')}</a><button class="btn primary" data-new>${icon('download')} ${tr('نزّل مقطعاً')}</button></div></div>
+    root.innerHTML=`<div class="page-h"><div><h1>${tr('تنزيلاتي')}</h1><p>${list.length?num(list.length)+' · '+fileSize(total):tr('استمع إلى ما نزّلته دون اتصال')}</p></div><div class="row gap-s wrap dl-acts"><a class="btn ghost" href="#/offline">${icon('wifiOff')} ${L('رفيق دون اتصال','Rafiq without internet','Rafiq sans internet')}</a><button class="btn primary" data-new>${icon('download')} ${tr('نزّل مقطعاً')}</button></div></div>
       <div data-now>${nowHTML()}</div>
       ${list.length?`<input type="search" data-query placeholder="${search}" aria-label="${search}" value="${esc(query)}">
         <div class="chips mt-s" data-tabs></div><div data-tracks></div>`:
@@ -111,30 +112,36 @@ export async function render(root) {
     t.innerHTML=icon(on?'pause':'play');
     t.setAttribute('aria-label',on?tr('إيقاف مؤقت'):tr('تشغيل'));
     q('[data-err]').textContent=library.state==='error'?tr('تعذّر تشغيل هذا المقطع. احذفه ثم نزّله من جديد'):'';
-    q('[data-speed]').textContent=library.rate+'×';
+    t.dataset.state=library.state;
+    q('[data-speed] .tool-ic').textContent=library.rate+'×';
+    q('[data-speed]').setAttribute('aria-pressed',library.rate!==1);
     q('[data-shuffle]').setAttribute('aria-pressed',!!library.original);
-    const rep=q('[data-repeat]');
-    rep.setAttribute('aria-pressed',library.mode!=='next');
-    rep.title=MODES.find(([k])=>k===library.mode)[1];rep.setAttribute('aria-label',rep.title);
-    rep.querySelector('small').textContent=library.mode==='one'?'1':'';
-    q('[data-loop]').textContent=['A–B','B','A↔B'][library.loop.length];
-    q('[data-loop]').setAttribute('aria-pressed',!!library.loop.length);
+    for(const m of root.querySelectorAll('[data-mode]'))m.setAttribute('aria-pressed',m.dataset.mode===library.mode);
+    // repeating a part: 1 start chosen, waiting for the end · 2 repeating
+    const part=library.loop,lp=q('[data-loop]');
+    lp.setAttribute('aria-pressed',!!part.length);
+    lp.dataset.step=part.length;
+    lp.querySelector('.tool-ic').textContent=part.length===2?'A↔B':part.length?clock(part[0])+' –':'A–B';
+    lp.querySelector('.tool-l').textContent=part.length===2?L('ألغِ التكرار','Stop repeating','Arrêter'):part.length?L('حدّد النهاية','Set the end','Marquer la fin'):L('كرّر جزءاً','Repeat a part','Répéter un passage');
     q('[data-sleep]').setAttribute('aria-pressed',!!library.sleep);
     q('[data-index]').textContent=(library.i+1)+' / '+library.queue.length;
     const up=library.queue[library.i+1]||(library.mode==='all'?library.queue[0]:null);
-    q('[data-up]').textContent=library.mode==='one'?rep.title:up?surahName(up.s)+' · '+(up.a1===up.a2?up.a1:up.a1+'–'+up.a2):'';
+    q('[data-up]').textContent=library.mode==='one'?'':up?L('التالي: ','Next: ','Suivant : ')+surahName(up.s)+' · '+(up.a1===up.a2?up.a1:up.a1+'–'+up.a2):'';
     time();
   }
 
   function time() {
     const s = root.querySelector('[data-seek]'); if (!s) return;
-    const countdown=root.querySelector('[data-sleep] span');
-    countdown.textContent=library.sleep===-1?'1':library.sleep>0?clock(Math.max(0,(library.sleep-Date.now())/1000)):'';
+    root.querySelector('[data-sleep] .tool-l').textContent=library.sleep===-1?end:library.sleep>0?clock(Math.max(0,(library.sleep-Date.now())/1000)):sleep;
     const el = library.el, d = isFinite(el.duration) && el.duration > 0 ? el.duration : library.cur?.sec || 0;
     root.querySelector('[data-d]').textContent = clock(d);
+    const [from,to]=library.loop, pc=(v)=>(d?v/d*100:0)+'%';
+    s.style.setProperty('--a',from===undefined?'0%':pc(from));
+    s.style.setProperty('--b',from===undefined?'0%':pc(to??Math.max(from,el.currentTime)));
     if (dragging || !d) return;
     root.querySelector('[data-t]').textContent = clock(el.currentTime);
     s.value = (el.currentTime / d) * 1000;
+    s.style.setProperty('--p',pc(el.currentTime));
     s.setAttribute('aria-valuetext', clock(el.currentTime));
   }
   const tick=setInterval(()=>{if(library.sleep)time();},1000);
@@ -144,7 +151,7 @@ export async function render(root) {
   library.el.addEventListener('timeupdate', time);
   addEventListener('rafiq-downloads', reload);
 
-  root.oninput = (e) => { if(e.target.matches('[data-query]')){query=e.target.value;rows();return;} if (e.target.dataset.seek !== undefined) { dragging = true; root.querySelector('[data-t]').textContent = clock((e.target.value / 1000) * (library.el.duration || 0)); } };
+  root.oninput = (e) => { if(e.target.matches('[data-query]')){query=e.target.value;rows();return;} if (e.target.dataset.seek !== undefined) { dragging = true; e.target.style.setProperty('--p',e.target.value/10+'%'); root.querySelector('[data-t]').textContent = clock((e.target.value / 1000) * (library.el.duration || 0)); } };
   root.onchange = (e) => { if (e.target.dataset.seek !== undefined) { dragging = false; library.seek((e.target.value / 1000) * (library.el.duration || 0)); } };
   function nameSheet(set,track){
     const title=set?tr('تعديل'):create;
@@ -233,13 +240,9 @@ export async function render(root) {
       return view==='queue'?library.jump(library.queue.indexOf(x)):library.play(visible,visible.indexOf(x));
     }
     if(has('shuffle'))return library.shuffle();
-    if(has('repeat')){
-      const [k,l]=MODES[(MODES.findIndex(([m])=>m===library.mode)+1)%MODES.length];
-      library.setMode(k);toast(l);return;
-    }
     if(has('loop')){
       library.segment();
-      if(library.loop.length===1)toast(L('اضغط B عند نهاية الجزء','Tap B at the end of the section','Touchez B à la fin du passage'));
+      if(library.loop.length===1)toast(L('بدأ الجزء هنا. اضغط «حدّد النهاية» حين ينتهي','The part starts here. Press “Set the end” when it is over','Le passage commence ici. Touchez « Marquer la fin » quand il se termine'));
       return;
     }
     if(has('jump'))return library.seek(library.el.currentTime+Number(ds.jump));

@@ -88,7 +88,10 @@ export async function render(root, s, focusA) {
     openMap({ ...part, s, riwaya }, verses, { pages, focus: a, single });
   }
   const notesFor = (a) => [...state.notes.values()].filter((x) => x.riwaya === riwaya && x.s === s && a >= x.a1 && a <= x.a2);
-  const playFrom = (a) => player.play({ riwaya, reciter: st.reciter[riwaya], s, verses: Array.from({ length: verses.length - a + 1 }, (_, i) => a + i), rate: rate() });
+  let repeat = 'off'; // while listening here: 'off', 'verse' (stay on the current verse) or 'surah' (start again after the last verse)
+  const playVerses = (list) => player.play({ riwaya, reciter: st.reciter[riwaya], s, verses: list, rate: rate(), hold: repeat === 'verse',
+    onEnd: () => { if (repeat === 'surah' && root.isConnected) { const last = list[list.length - 1]; playFrom(last < verses.length ? last + 1 : 1); } } });
+  const playFrom = (a) => playVerses(Array.from({ length: verses.length - a + 1 }, (_, i) => a + i));
   const rate = () => SPEEDS.includes(prefs.rate) ? prefs.rate : 1;
   const hafsNote = (r) => warsh && r.hafs.length && !(r.hafs.length === r.verses.length && r.hafs.every((h, i) => h === r.verses[i]))
     ? `<span class="rd-hafs">${L('ترقيم حفص', 'Hafs numbering', 'Numérotation Hafs')} ${r.hafs.length > 1 ? `${r.hafs[0]}–${r.hafs[r.hafs.length - 1]}` : r.hafs[0]}</span>` : '';
@@ -282,7 +285,7 @@ export async function render(root, s, focusA) {
       </header>
       <div class="rd-body"><div class="rd-text" data-text><div class="loading"><i></i></div></div><aside class="rd-side" data-side aria-label="${L('دراسة الآية', 'Study this verse', 'Étudier le verset')}" hidden></aside></div>
       <footer class="rd-src small muted">${translating ? `<p>${L('ترجمة المعاني', 'Translation', 'Traduction')}: <a href="${TRANSLATION.url}" target="_blank" rel="noopener">${TRANSLATION.name}</a>, ${TRANSLATION.site}${about ? ` (v${esc(about.version)})` : ''}. ${L('معاني الكلمات', 'Word meanings', 'Sens des mots')}: <a href="${WORDS.url}" target="_blank" rel="noopener">${WORDS.name}</a>.</p>` : ''}<p>${tr("نص مجمع الملك فهد")}</p></footer>
-      <div class="rd-player" data-player hidden></div>
+      <div class="rd-player lapis" data-player hidden></div>
     </div>`;
     root.querySelector('[data-text]').innerHTML = await textHTML();
     applyFocus();
@@ -328,18 +331,24 @@ export async function render(root, s, focusA) {
     const bar = root.querySelector('[data-player]'); if (!bar) return;
     const on = player.state !== 'idle' && player.opts?.s === s;
     bar.hidden = !on;
+    document.documentElement.classList.toggle('rd-playing', on);
     if (!on) return;
-    bar.innerHTML = `<button class="icon-btn" data-pp aria-label="${player.state === 'playing' ? tr("إيقاف مؤقت") : tr("متابعة")}">${icon(player.state === 'playing' || player.state === 'loading' ? 'pause' : 'play')}</button>
-      <span class="grow small">${player.state === 'loading' ? tr("جارٍ التحميل…") : `${L('الآية', 'Verse', 'Verset')} ${num(player.cur?.a || cur)}`}</span>
-      <button class="btn sm ghost" data-speed title="${L('سرعة التلاوة', 'Recitation speed', 'Vitesse de récitation')}">${rate()}×</button>
-      <button class="icon-btn" data-stop aria-label="${L('إيقاف', 'Stop', 'Arrêter')}">${icon('x')}</button>`;
+    const going = player.state === 'playing' || player.state === 'loading', bad = player.state === 'error' || player.state === 'offline';
+    const at = document.activeElement, held = bar.contains(at) && ['data-pp', 'data-speed', 'data-rep'].find((k) => at.hasAttribute(k)); // repainting must not lose the keyboard's place
+    const REP = [['off', L('بلا تكرار', 'No repeat', 'Sans répétition')], ['verse', L('هذه الآية', 'This verse', 'Ce verset')], ['surah', L('السورة', 'Surah', 'Sourate')]];
+    bar.innerHTML = `<div class="rd-now"><button class="play-btn" data-pp data-state="${player.state}" aria-label="${going ? tr("إيقاف مؤقت") : tr("متابعة")}">${icon(going ? 'pause' : 'play')}</button>
+      <span class="grow"><b>${esc(surahName(s))} · ${L('الآية', 'Verse', 'Verset')} ${num(player.cur?.a || cur)}</b><span class="tiny">${player.state === 'loading' ? tr("جارٍ التحميل…") : bad ? L('تعذّر التشغيل. تحقّق من الاتصال', 'Could not play. Check the connection', 'Lecture impossible. Vérifiez la connexion') : esc(player.opts.rec.name.split(' — ')[0])}</span></span>
+      <button class="rd-speed" dir="ltr" data-speed aria-label="${L('سرعة التلاوة', 'Recitation speed', 'Vitesse de récitation')} ${rate()}×">${rate()}×</button>
+      <button class="icon-btn" data-stop aria-label="${L('إيقاف', 'Stop', 'Arrêter')}">${icon('x')}</button></div>
+      <div class="rep-seg" role="group" aria-label="${L('التكرار', 'Repeat', 'Répétition')}">${icon('repeat')}${REP.map(([k, l]) => `<button data-rep="${k}" aria-pressed="${repeat === k}">${l}</button>`).join('')}</div>`;
+    if (held) bar.querySelector(held === 'data-rep' ? '[data-rep][aria-pressed=true]' : `[${held}]`)?.focus({ preventScroll: true });
   }
   let lastScroll = 0;
   const follow = (a) => {
     if (Date.now() - lastScroll < 4000) return; // the reader is looking elsewhere
     const el = root.querySelector('#v-' + a); if (!el) return;
     const r = el.getBoundingClientRect();
-    if (r.top < 90 || r.bottom > innerHeight - 90) { auto = true; el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    if (r.top < 90 || r.bottom > innerHeight - 220) { auto = true; el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   };
   let auto = false;
 
@@ -373,7 +382,7 @@ export async function render(root, s, focusA) {
     const a = cur, x = b.dataset.act;
     if (x === 'word-close') { activeWord = null; return showStudy(a), true; }
     if (x === 'prev' || x === 'next') { activeWord = null; await go2(a + (x === 'next' ? 1 : -1)); return true; }
-    if (x === 'play') player.play({ riwaya, reciter: st.reciter[riwaya], s, verses: [a], rate: rate() });
+    if (x === 'play') playVerses([a]);
     if (x === 'playfrom') { close?.(); playFrom(a); }
     if (x === 'bm') { await toggleBm(s, a); root.querySelector('#v-' + a)?.classList.toggle('bm', isBm(s, a)); showStudy(a, { open: false }); if (sheetOpen) mountStudy(sheetOpen, a); }
     if (x === 'map') { close?.(); showMap(a, true); }
@@ -475,9 +484,10 @@ export async function render(root, s, focusA) {
     if (t.closest('[data-focus]')) { prefs.focus = !prefs.focus; savePrefs(); applyFocus(); if (wide()) showStudy(cur, { open: false }); else root.querySelector('[data-side]').hidden = true; return; }
     if (t.closest('[data-pp]')) return player.toggle();
     if (t.closest('[data-stop]')) return player.stop();
+    const rp = t.closest('[data-rep]'); if (rp) { repeat = rp.dataset.rep; player.setHold(repeat === 'verse'); return playerBar(); }
     if (t.closest('[data-speed]')) { prefs.rate = SPEEDS[(SPEEDS.indexOf(rate()) + 1) % SPEEDS.length]; savePrefs(); player.setRate(prefs.rate); return playerBar(); }
     const p = t.closest('[data-play]');
-    if (p) return player.play({ riwaya, reciter: st.reciter[riwaya], s, verses: rowOf(+p.dataset.play)?.verses || [+p.dataset.play], rate: rate() });
+    if (p) return playVerses(rowOf(+p.dataset.play)?.verses || [+p.dataset.play]);
     if (t.closest('[data-playsurah]')) {
       if (player.state === 'playing' || player.state === 'loading') return player.pause();
       if (player.state === 'paused' && player.opts?.s === s) return player.resume();
@@ -540,6 +550,6 @@ export async function render(root, s, focusA) {
   return () => {
     clearTimeout(timer); window.removeEventListener('scroll', moved); window.removeEventListener('resize', resized); document.removeEventListener('keydown', onKey);
     unsub(); player.stop(); tip.remove();
-    document.body.classList.remove('reading'); document.documentElement.classList.remove('rd-focus');
+    document.body.classList.remove('reading'); document.documentElement.classList.remove('rd-focus', 'rd-playing');
   };
 }

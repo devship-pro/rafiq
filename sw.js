@@ -3,9 +3,9 @@
 // An update downloads only the files that changed, and takes over as a whole when the app says it is a good moment.
 // FILES and VERSION are written by tools/stamp.mjs; do not edit them by hand.
 /*stamp*/
-const VERSION = '761713b6dde2';
+const VERSION = 'c2dd26b141e8';
 const FILES = {
-  'css/app.css': 'd4c4e27a044b',
+  'css/app.css': 'e56e5d10f56e',
   'css/theme.css': '1b8b9344d767',
   'data/hafs/001.json': '3ac68161ef04',
   'data/meta.json': 'afdeb71fcd14',
@@ -34,7 +34,7 @@ const FILES = {
   'index.html': '678ac150cb91',
   'js/access.js': '7e8eb12fd3bf',
   'js/account.js': '958a8d27b62a',
-  'js/audio.js': 'ed14fd2ff2da',
+  'js/audio.js': 'e199347346e5',
   'js/db.js': '5f60e22ac193',
   'js/download-sheet.js': '16f84e6e6e0f',
   'js/english.js': 'bb9b7428b6f1',
@@ -72,7 +72,7 @@ const FILES = {
   'js/sync-config.js': 'c8e77ce51dff',
   'js/sync.js': '7e3133a082cd',
   'js/themes.js': '1a42db466cd6',
-  'js/ui.js': '58e42c99619f',
+  'js/ui.js': '52fc17e11d61',
   'js/vendor/access.js': '29a4c1690d4b',
   'js/vendor/live.js': '9f81f290e41c',
   'js/vendor/qrcode.js': 'ea91d7118a53',
@@ -81,14 +81,14 @@ const FILES = {
   'js/vendor/sync-O6WOJRX5.js': '5a7bc0262953',
   'js/verses.js': '54ab2af03ebb',
   'js/views/account-status.js': '32ab61f68439',
-  'js/views/downloads.js': 'cbeb33ae7ed3',
+  'js/views/downloads.js': '2189e78fc14c',
   'js/views/home.js': '2437d8e792af',
   'js/views/mushaf.js': 'd5e8cba91806',
   'js/views/notebook.js': 'fcd793e64fbf',
   'js/views/offline.js': '4c735b8a7246',
   'js/views/onboarding.js': 'd5d49a9df4d4',
   'js/views/progress.js': '325027a660f5',
-  'js/views/reader.js': 'a472a9a3ab87',
+  'js/views/reader.js': '834da959d01a',
   'js/views/review.js': 'e4b9290b68a8',
   'js/views/session.js': '2a6ee91a2fbd',
   'js/views/settings.js': '03b7ee9237a5',
